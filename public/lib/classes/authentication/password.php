@@ -320,18 +320,11 @@ class password {
             $errors[] = get_string('errormaxconsecutiveidentchars', 'auth', $CFG->maxconsecutiveidentchars);
         }
 
-        // Fire any additional password policy functions from plugins.
-        $pluginsfunction = get_plugins_with_function('check_password_policy');
-        foreach ($pluginsfunction as $plugintype => $plugins) {
-            foreach ($plugins as $pluginfunction) {
-                $pluginerr = $pluginfunction($password, $user);
-                if ($pluginerr) {
-                    $errors[] = $pluginerr;
-                }
-            }
-        }
+        $hook = new \core\hook\check_password_policy($password, $user);
+        \core\di::get(\core\hook\manager::class)->dispatch($hook);
+        $hook->process_legacy_callbacks();
 
-        return $errors;
+        return array_merge($errors, $hook->get_errors());
     }
 
     /**
