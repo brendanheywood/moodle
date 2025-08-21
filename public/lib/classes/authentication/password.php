@@ -31,6 +31,9 @@ use core\exception\moodle_exception;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class password {
+    /** @var string[] Compromised password errors found during this request, by password hash and user id. */
+    private array $compromisedcache = [];
+
     /**
      * Returns true if the password hash is a legacy bcrypt hash.
      *
@@ -262,7 +265,7 @@ class password {
     /**
      * Check password against the configured password policy.
      *
-     * If the password policy is disabled, this always returns true (no errors).
+     * If the password policy is disabled, only a compromised password is rejected.
      *
      * @param string $password The password to check
      * @param string|null $errmsg Concatenated error messages (HTML divs), set by reference
@@ -276,8 +279,11 @@ class password {
     ): bool {
         global $CFG;
 
-        if (!empty($CFG->passwordpolicy) && !isguestuser($user)) {
-            $errors = $this->get_policy_errors($password, $user);
+        if (!isguestuser($user)) {
+            // A compromised password is rejected even when the password policy is off.
+            $errors = empty($CFG->passwordpolicy)
+                ? array_filter([$this->get_compromised_error($password, $user)])
+                : $this->get_policy_errors($password, $user);
 
             foreach ($errors as $error) {
                 $errmsg .= '<div>' . $error . '</div>';
@@ -324,7 +330,36 @@ class password {
         \core\di::get(\core\hook\manager::class)->dispatch($hook);
         $hook->process_legacy_callbacks();
 
-        return array_merge($errors, $hook->get_errors());
+        return array_merge(
+            $errors,
+            $hook->get_errors(),
+            array_filter([$this->get_compromised_error($password, $user)]),
+        );
+    }
+
+    /**
+     * Ask plugins whether a password is compromised, for example because it appears in a data breach.
+     *
+     * The answer is remembered for the rest of the request, so plugins are asked at most once per password and user
+     * even when the password is checked by both a form and the code that saves it.
+     *
+     * @param string $password The password to check
+     * @param \stdClass|null $user The user the password belongs to, if known
+     * @return string An error message, or an empty string if the password is not compromised
+     */
+    public function get_compromised_error(string $password, ?\stdClass $user = null): string {
+        if (isguestuser($user)) {
+            return '';
+        }
+
+        $key = hash('sha256', $password) . ':' . ($user->id ?? 0);
+        if (!isset($this->compromisedcache[$key])) {
+            $hook = new \core\hook\check_password_compromised($password, $user);
+            \core\di::get(\core\hook\manager::class)->dispatch($hook);
+            $this->compromisedcache[$key] = $hook->get_error();
+        }
+
+        return $this->compromisedcache[$key];
     }
 
     /**

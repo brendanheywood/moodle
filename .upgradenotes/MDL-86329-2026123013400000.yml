@@ -1,0 +1,8 @@
+issueNumber: MDL-86329
+notes:
+  core:
+    - type: improved
+      message: >-
+        Added the `\core\hook\check_password_compromised` hook, which plugins can use to report that a password has
+        been compromised, for example because it appears in a data breach.
+        A password reported as compromised is also rejected when a password is set.

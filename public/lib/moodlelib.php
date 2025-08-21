@@ -3949,8 +3949,10 @@ function authenticate_user_login(
 
         // Before performing login actions, check if user still passes password policy, if admin setting is enabled.
         if (!empty($CFG->passwordpolicycheckonlogin)) {
-            $errmsg = '';
-            $passed = check_password_policy($password, $errmsg, $user);
+            // A compromised password is treated like a policy failure, so the user is made to change it.
+            $errmsg = \core\di::get(\core\authentication\password::class)->get_compromised_error($password, $user);
+            $iscompromised = $errmsg !== '';
+            $passed = !$iscompromised && check_password_policy($password, $errmsg, $user);
             if (!$passed) {
                 // First trigger event for failure.
                 $failedevent = \core\event\user_password_policy_failed::create_from_user($user);
