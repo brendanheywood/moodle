@@ -1,0 +1,9 @@
+issueNumber: MDL-70974
+notes:
+  core:
+    - message: >
+        Added `moodle_database::upsert_record(string $table, $upsertdata, $insertonlydata = [])`
+        to insert a record, or update it if one already exists with the same unique index values.
+        The table must have exactly one unique index, and its columns must not be null.
+        It uses a single native query on MySQL, MariaDB and PostgreSQL.
+      type: improved

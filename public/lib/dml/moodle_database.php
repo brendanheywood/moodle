@@ -1884,6 +1884,43 @@ abstract class moodle_database {
     abstract public function update_record_raw($table, $params, $bulk=false);
 
     /**
+     * Returns the field names that make up the single unique index on a table.
+     *
+     * This method asserts that the specified table defines exactly one unique
+     * index and returns its ordered list of fields.
+     *
+     * The result is cached in the DML metacache for performance.
+     *
+     * @param string $tablename The database table name, without the prefix.
+     * @return string[] Ordered list of field names that comprise the unique index.
+     *
+     * @throws \core\exception\coding_exception If the table has zero or more than one unique index.
+     */
+    protected function get_unique_index_fields(string $tablename): array {
+
+        $cachekey = "uniqueindexfields:{$tablename}";
+        if ($fields = $this->get_metacache()->get($cachekey)) {
+            return $fields;
+        }
+
+        $indexes = $this->get_indexes($tablename);
+        $uniqueindexes = array_filter(
+            $indexes,
+            static fn(array $tableindex): bool => !empty($tableindex['unique'])
+        );
+
+        if (count($uniqueindexes) !== 1) {
+            throw new \core\exception\coding_exception(
+                "moodle_database::upsert_record() Table '{$tablename}' must define exactly one unique index"
+            );
+        }
+
+        $fields = reset($uniqueindexes)['columns'];
+        $this->get_metacache()->set($cachekey, $fields);
+        return $fields;
+    }
+
+    /**
      * Update a record in a table
      *
      * $dataobject is an object containing needed data
@@ -1898,6 +1935,213 @@ abstract class moodle_database {
      * @throws dml_exception A DML specific exception is thrown for any errors.
      */
     abstract public function update_record($table, $dataobject, $bulk=false);
+
+    /**
+     * When upsert_record is called with a null dataobject, all fields (including the unique
+     * index columns) live in $insertonlydata. This helper validates that, extracts a
+     * synthesized dataobject containing only the unique columns, and strips those columns
+     * from $insertonlydata so the normal upsert logic can proceed unchanged.
+     *
+     * The result is "insert if not exists" semantics: on conflict nothing is updated.
+     *
+     * @param string $table
+     * @param array $insertonlydata passed by reference; unique cols are removed in-place
+     * @return stdClass synthesized upsertdata containing only the unique index columns
+     */
+    protected function prepare_null_dataobject_upsert(string $table, array &$insertonlydata): stdClass {
+        $uniqueindexcolumns = $this->get_unique_index_fields($table);
+        $missing = array_diff($uniqueindexcolumns, array_keys($insertonlydata));
+        if ($missing) {
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() insertonlydata must contain all unique columns '
+                . 'when upsertdata is null, missing: ' . implode(',', $missing)
+            );
+        }
+        $upsertdata = (object)array_intersect_key($insertonlydata, array_flip($uniqueindexcolumns));
+        $insertonlydata = array_diff_key($insertonlydata, array_flip($uniqueindexcolumns));
+        return $upsertdata;
+    }
+
+    /**
+     * Validate all upsert parameters.
+     *
+     * @param string $table
+     * @param stdClass $upsertdata
+     * @param array $insertonlydata
+     * @return array of uniqueindexcolumns
+     */
+    protected function validate_upsert_record_arguments(
+        string $table,
+        stdClass $upsertdata,
+        array $insertonlydata
+    ): array {
+        $uniqueindexcolumns = $this->get_unique_index_fields($table);
+
+        if (!$uniqueindexcolumns) {
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() requires list of unique constraint columns'
+            );
+        }
+
+        if (property_exists($upsertdata, 'id')) {
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() upsertdata must not have id property'
+            );
+        }
+
+        $missing = [];
+        $nulls = [];
+        foreach ($uniqueindexcolumns as $column) {
+            if (!property_exists($upsertdata, $column)) {
+                $missing[] = $column;
+            } else if ($upsertdata->$column === null) {
+                $nulls[] = $column;
+            }
+        }
+        if (!empty($missing)) {
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() upsertdata must have all unique columns set, missing ' . join(',', $missing)
+            );
+        }
+        if (!empty($nulls)) {
+            // Databases treat nulls as distinct in a unique index, so a null never conflicts and a duplicate would be inserted.
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() upsertdata unique columns must not be null, null in ' . join(',', $nulls)
+            );
+        }
+
+        if (array_key_exists('id', $insertonlydata)) {
+            throw new \core\exception\coding_exception(
+                'moodle_database::upsert_record() insertonlydata must not have id property'
+            );
+        }
+
+        $columns = $this->get_columns($table);
+
+        foreach ($insertonlydata as $k => $v) {
+            if (!isset($columns[$k])) {
+                throw new \core\exception\coding_exception(
+                    "moodle_database::upsert_record() insertonlydata contains unknown column '$k'"
+                );
+            }
+            if (in_array($k, $uniqueindexcolumns)) {
+                // We allow the insert fields to also contain the index fields, as long as
+                // the values exactly match those of the upsert data.
+                $value = $upsertdata->{$k};
+                if ($v != $value) {
+                    throw new \core\exception\coding_exception(
+                        "moodle_database::upsert_record() insertonlydata contains '$k'=>$v"
+                        . " but is different to the upsert data '$k'->$value"
+                    );
+                }
+            } else if (property_exists($upsertdata, $k)) {
+                throw new \core\exception\coding_exception(
+                    "moodle_database::upsert_record() insertonlydata must not share column '$k' with upsertdata"
+                );
+            }
+        }
+
+        foreach ((array)$upsertdata as $field => $value) {
+            if (!isset($columns[$field])) {
+                throw new \core\exception\coding_exception(
+                    "moodle_database::upsert_record() upsertdata contains unknown column '$field'"
+                );
+            }
+        }
+        return $uniqueindexcolumns;
+    }
+
+    /**
+     * Insert a record, or update it if one already exists with the same unique index values.
+     *
+     * The table must have EXACTLY ONE unique index. Its columns are looked up from the schema, so they
+     * do not need to be listed. Tables with no unique index, or more than one, are not supported (see MDL-87735).
+     *
+     * It is the unique index that guarantees there can only be one row and makes this safe when run concurrently.
+     * Upsert only lets the database resolve a conflict cleanly, in one query where the driver supports it, so it
+     * can not help for tables that do not have a unique index.
+     *
+     * The unique index columns must be in $upsertdata and must not be null, as databases treat nulls as distinct
+     * so they never conflict.
+     *
+     * To "insert if not exists", leaving an existing row untouched, pass null as $upsertdata and the whole record,
+     * including the unique index columns, as $insertonlydata.
+     *
+     * Concurrency: MySQL, MariaDB and PostgreSQL run this as a single native statement, which is safe under
+     * concurrent requests. Other drivers, such as SQL Server, use a generic fallback that is NOT atomic: it looks
+     * the row up, then inserts or updates it with separate queries. Concurrent inserts are retried, but the
+     * unique index columns of a row should be stable, as they identify the row to upsert, so do not use this on
+     * a key which other requests may be changing at the same time.
+     *
+     * @param string $table The table name, without the prefix.
+     * @param stdClass|array|null $upsertdata Values to insert or update, including the unique index columns.
+     * @param stdClass|array $insertonlydata Additional values used only when inserting, never when updating.
+     * @return int The id of the inserted or updated row.
+     * @throws \core\exception\coding_exception If the arguments are invalid or the table does not have exactly one unique index.
+     * @throws dml_write_exception If the fallback implementation keeps failing due to concurrent changes.
+     */
+    public function upsert_record(string $table, $upsertdata, $insertonlydata = []): int {
+
+        // NOTE: this is a fallback implementation for databases that do not have native UPSERT.
+        $insertonlydata = (array)$insertonlydata;
+        if ($upsertdata === null) {
+            $upsertdata = $this->prepare_null_dataobject_upsert($table, $insertonlydata);
+        } else {
+            $upsertdata = (object)(array)$upsertdata;
+        }
+
+        $uniqueindexcolumns = $this->validate_upsert_record_arguments($table, $upsertdata, $insertonlydata);
+
+        $conditions = [];
+        foreach ($uniqueindexcolumns as $column) {
+            $conditions[$column] = $upsertdata->$column;
+        }
+
+        $updatefields = array_diff_key((array)$upsertdata, array_flip($uniqueindexcolumns));
+        $updatesql = '';
+        $updateparams = [];
+        if ($updatefields) {
+            // One statement for the whole update, which only matches the row while it still has the same key.
+            $columns = $this->get_columns($table);
+            $sets = [];
+            foreach ($updatefields as $field => $value) {
+                $sets[] = "$field = :$field";
+                $updateparams[$field] = $this->normalise_value($columns[$field], $value);
+            }
+            $wheres = [];
+            foreach ($conditions as $field => $value) {
+                $wheres[] = "$field = :$field";
+                $updateparams[$field] = $this->normalise_value($columns[$field], $value);
+            }
+            $updatesql = "UPDATE {{$table}} SET " . implode(', ', $sets) . ' WHERE ' . implode(' AND ', $wheres);
+        }
+        $insertdata = $insertonlydata ? (object)((array)$upsertdata + $insertonlydata) : $upsertdata;
+
+        // The update is conditional on the unique key and never writes the key columns, so a concurrent change
+        // to the key can not be reverted. If the row disappears underneath us, start again.
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $record = $this->get_record($table, $conditions);
+            if (!$record) {
+                try {
+                    return $this->insert_record($table, $insertdata);
+                } catch (dml_write_exception $e) {
+                    // Could be a concurrent insert, so look again.
+                    if (!$this->record_exists($table, $conditions)) {
+                        throw $e;
+                    }
+                    continue;
+                }
+            }
+            if ($updatefields) {
+                $this->execute($updatesql, $updateparams);
+            }
+            $record = $this->get_record($table, $conditions);
+            if ($record) {
+                return (int)$record->id;
+            }
+        }
+        throw new dml_write_exception("upsert_record() on '$table' failed due to repeated concurrent changes");
+    }
 
     /**
      * Set a single field in every table record where all the given conditions met.

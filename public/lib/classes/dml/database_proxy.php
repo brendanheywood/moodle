@@ -367,6 +367,11 @@ class database_proxy extends \moodle_database {
     }
 
     #[\Override]
+    public function upsert_record(string $table, $upsertdata, $insertonlydata = []): int {
+        return $this->get_database()->upsert_record($table, $upsertdata, $insertonlydata);
+    }
+
+    #[\Override]
     public function insert_records($table, $dataobjects) {
         return $this->get_database()->insert_records($table, $dataobjects);
     }
