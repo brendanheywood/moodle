@@ -1556,6 +1556,37 @@ final class moodlelib_test extends \advanced_testcase {
         $this->assertEquals(1, get_user_preferences('test_pref'));
     }
 
+    public function test_set_user_preference_with_stale_cache(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $user1 = (object)['id' => get_admin()->id];
+        $user2 = clone $user1;
+
+        set_user_preference('testpref', 'old', $user1);
+        set_user_preference('testpref', 'new', $user2);
+        set_user_preference('testpref', 'old', $user1);
+
+        $this->assertEquals('old', $DB->get_field('user_preferences', 'value', [
+            'userid' => $user1->id,
+            'name' => 'testpref',
+        ]));
+    }
+
+    public function test_set_user_preference_unchanged_value_does_not_invalidate(): void {
+        $this->resetAfterTest();
+        $user = (object)['id' => get_admin()->id];
+
+        set_user_preference('testpref', 'same', $user);
+        unset_cache_flag('userpreferenceschanged', $user->id);
+
+        set_user_preference('testpref', 'same', $user);
+        $this->assertFalse(get_cache_flag('userpreferenceschanged', $user->id));
+
+        set_user_preference('testpref', 'different', $user);
+        $this->assertNotFalse(get_cache_flag('userpreferenceschanged', $user->id));
+    }
+
     public function test_unset_user_preference_for_current_user(): void {
         global $USER;
         $this->resetAfterTest();
