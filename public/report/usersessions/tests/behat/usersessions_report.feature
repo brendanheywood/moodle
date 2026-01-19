@@ -10,3 +10,4 @@ Feature: In a report, admin can see current sessions
     And I follow "Profile" in the user menu
     When I follow "Browser sessions"
     Then I should see "Current session"
+    And I should see "Estimated location" in the "table" "css_element"

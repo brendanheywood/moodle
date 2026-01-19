@@ -48,3 +48,10 @@ Feature: IP address lookup in the context of a user and course
     Given I am on the "student1" "user > profile" page logged in as "teacher1"
     Then I should not see "Last IP address"
     And "a[href*='/iplookup/index.php']" "css_element" should not exist
+
+  Scenario: The browser sessions report links the IP to the lookup in the user context
+    Given I am on the "manager1" "user > profile" page logged in as "manager1"
+    And I follow "Browser sessions"
+    When I click on "a[href*='/iplookup/index.php']" "css_element"
+    Then I should see "IP address lookup"
+    And I should see "Mandy Manager"

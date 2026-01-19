@@ -97,12 +97,25 @@ foreach ($sessions as $session) {
         $url = new moodle_url($PAGE->url, ['delete' => $session->id, 'sesskey' => sesskey(), 'lastip' => $session->lastip]);
         $deletelink = html_writer::link($url, get_string('logout'));
     }
-    $data[] = array(userdate($session->timecreated), $lastaccess, report_usersessions_format_ip($session->lastip), $deletelink);
+    $location = \core\iplookup\lookup::find($session->lastip);
+    $data[] = [
+        userdate($session->timecreated),
+        $lastaccess,
+        report_usersessions_format_ip($session->lastip),
+        s($location->get_display_name()),
+        $deletelink,
+    ];
 }
 
 $table = new html_table();
-$table->head  = array(get_string('login'), get_string('lastaccess'), get_string('lastip'), get_string('action'));
-$table->align = array('left', 'left', 'left', 'right');
+$table->head  = [
+    get_string('login'),
+    get_string('lastaccess'),
+    get_string('lastip'),
+    get_string('estimatedlocation'),
+    get_string('action'),
+];
+$table->align = ['left', 'left', 'left', 'left', 'right'];
 $table->data  = $data;
 echo html_writer::table($table);
 

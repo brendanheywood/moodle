@@ -63,11 +63,8 @@ function report_usersessions_format_duration($duration) {
  * @return string
  */
 function report_usersessions_format_ip($ip) {
-    if (strpos($ip, ':') !== false) {
-        // For now ipv6 is not supported yet.
-        return $ip;
-    }
-    $url = new moodle_url('/iplookup/index.php', array('ip' => $ip));
+    global $USER;
+    $url = new moodle_url('/iplookup/index.php', ['ip' => $ip, 'user' => $USER->id]);
     return html_writer::link($url, $ip);
 }
 
