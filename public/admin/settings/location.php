@@ -39,6 +39,13 @@ if ($hassiteconfig) {
         $temp->add(new admin_setting_configtext('defaultcity', new lang_string('defaultcity', 'core_admin'),
             new lang_string('defaultcity_help', 'core_admin'), ''));
 
+        $temp->add(new admin_setting_configcheckbox(
+            'signuplocationlookup',
+            new lang_string('signuplocationlookup', 'core_admin'),
+            new lang_string('signuplocationlookup_desc', 'core_admin'),
+            1,
+        ));
+
         $temp->add(new admin_setting_countrycodes('allcountrycodes', new lang_string('allcountrycodes', 'core_admin'),
             new lang_string('configallcountrycodes', 'core_admin')));
 

@@ -1478,6 +1478,8 @@ $string['showuseridentity'] = 'Show user identity';
 $string['showuseridentity_desc'] = 'When selecting or searching for users, and when displaying lists of users, these fields may be shown in addition to full names. Fields are only shown to users who have the moodle/site:viewuseridentity capability; by default, teachers and managers. This setting makes most sense if you choose one or two fields that are mandatory at your institution.
 
 Fields marked * are custom user profile fields (of type \'text\', with a character limit of 255). These fields are currently not shown on all screens.';
+$string['signuplocationlookup'] = 'Look up location on sign up';
+$string['signuplocationlookup_desc'] = 'If enabled, the city and country on the sign up page default to the estimated location of the visitor\'s IP address, using the IP address lookup provider set up for this site. This may send the visitor\'s IP address to an external service, depending on that provider. The default country and default city are used if this is disabled, if the lookup fails, or if the looked up country is not one of the allowed countries. To force new users to choose a country, leave the default country unset and disable this setting.';
 $string['simplexmlrequired'] = 'The SimpleXML PHP extension is now required by Moodle.';
 $string['sitecontentbank'] = 'Site content bank';
 $string['sitemenubar'] = 'Site navigation';

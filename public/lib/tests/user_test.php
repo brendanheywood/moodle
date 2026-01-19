@@ -1117,4 +1117,69 @@ final class user_test extends \advanced_testcase {
             \core\user::get_deletion_confirmation_text(),
         );
     }
+
+    /**
+     * Test the default city and country for a new user.
+     *
+     * @param \core\iplookup\location|null $location The IP lookup result.
+     * @param string $allcountrycodes The allcountrycodes setting.
+     * @param string $country The site default country.
+     * @param string $defaultcity The site default city.
+     * @param array $expected The expected country and city.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('default_location_provider')]
+    public function test_get_default_location(
+        ?\core\iplookup\location $location,
+        string $allcountrycodes,
+        string $country,
+        string $defaultcity,
+        array $expected,
+    ): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $CFG->allcountrycodes = $allcountrycodes;
+        $CFG->country = $country;
+        $CFG->defaultcity = $defaultcity;
+
+        $this->assertSame($expected, \core_user::get_default_location($location));
+    }
+
+    /**
+     * Data provider for test_get_default_location().
+     *
+     * @return array
+     */
+    public static function default_location_provider(): array {
+        $sydney = new \core\iplookup\location(city: 'Sydney', countrycode: 'AU');
+        $nocity = new \core\iplookup\location(city: '', countrycode: 'AU');
+        $failed = \core\iplookup\location::failed('Lookup failed');
+
+        return [
+            'IP lookup, no defaults' => [$sydney, '', '', '', ['country' => 'AU', 'city' => 'Sydney']],
+            'IP lookup wins over both defaults' => [$sydney, '', 'GB', 'London', ['country' => 'AU', 'city' => 'Sydney']],
+            'IP country not allowed, falls back to both defaults' => [
+                $sydney, 'GB,FR,ES', 'GB', 'London', ['country' => 'GB', 'city' => 'London'],
+            ],
+            'IP country not allowed, no defaults' => [$sydney, 'GB,FR,ES', '', '', ['country' => '', 'city' => '']],
+            'IP country not allowed, default city only' => [
+                $sydney, 'GB,FR,ES', '', 'London', ['country' => '', 'city' => 'London'],
+            ],
+            'IP country not allowed, default country not allowed' => [
+                $sydney, 'GB,FR,ES', 'AU', 'Perth', ['country' => '', 'city' => 'Perth'],
+            ],
+            'Lookup failed, uses defaults' => [$failed, '', 'GB', 'London', ['country' => 'GB', 'city' => 'London']],
+            'No lookup, uses defaults' => [null, '', 'FR', 'Paris', ['country' => 'FR', 'city' => 'Paris']],
+            'No lookup, no defaults' => [null, '', '', '', ['country' => '', 'city' => '']],
+            'IP country without city, default country matches' => [
+                $nocity, '', 'AU', 'Perth', ['country' => 'AU', 'city' => 'Perth'],
+            ],
+            'IP country without city, no default country' => [
+                $nocity, '', '', 'Perth', ['country' => 'AU', 'city' => 'Perth'],
+            ],
+            'IP country without city, default country differs' => [
+                $nocity, '', 'GB', 'London', ['country' => 'AU', 'city' => ''],
+            ],
+        ];
+    }
 }

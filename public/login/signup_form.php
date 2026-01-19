@@ -36,6 +36,10 @@ class login_signup_form extends moodleform implements renderable, templatable {
 
         $mform = $this->_form;
 
+        $ip = getremoteaddr();
+        // The default location is only needed to display the form, not when it is submitted.
+        $location = (($CFG->signuplocationlookup ?? 1) && !data_submitted()) ? \core\iplookup\lookup::find($ip) : null;
+
         $mform->addElement('text', 'username', get_string('username'), 'maxlength="100" size="12" autocapitalize="none"');
         $mform->setType('username', PARAM_RAW);
         $mform->addRule('username', get_string('missingusername'), 'required', null, 'client');
@@ -76,20 +80,15 @@ class login_signup_form extends moodleform implements renderable, templatable {
 
         $mform->addElement('text', 'city', get_string('city'), 'maxlength="120" size="20"');
         $mform->setType('city', core_user::get_property_type('city'));
-        if (!empty($CFG->defaultcity)) {
-            $mform->setDefault('city', $CFG->defaultcity);
-        }
 
         $country = get_string_manager()->get_list_of_countries();
         $default_country[''] = get_string('selectacountry');
         $country = array_merge($default_country, $country);
         $mform->addElement('select', 'country', get_string('country'), $country);
 
-        if( !empty($CFG->country) ){
-            $mform->setDefault('country', $CFG->country);
-        }else{
-            $mform->setDefault('country', '');
-        }
+        $locationdefaults = \core\user::get_default_location($location);
+        $mform->setDefault('city', $locationdefaults['city']);
+        $mform->setDefault('country', $locationdefaults['country']);
 
         profile_signup_fields($mform);
 

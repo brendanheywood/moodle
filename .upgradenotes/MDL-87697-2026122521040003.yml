@@ -1,0 +1,9 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The sign up page now looks up the city and country from the user's IP
+        address where possible, unless the new `signuplocationlookup` setting
+        is disabled. The `defaultcity` and `country` settings are only used as
+        a fallback when the lookup fails or the lookup is disabled.
+      type: changed

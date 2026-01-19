@@ -3152,6 +3152,43 @@ class user {
 
         return implode('', $blocks);
     }
+
+    /**
+     * Work out the default city and country for a new user signing up.
+     *
+     * The location looked up from the user's IP address is preferred, but only when its country is one
+     * the site allows (see $CFG->allcountrycodes). Otherwise the site wide default country ($CFG->country)
+     * and default city ($CFG->defaultcity) are used.
+     *
+     * When the lookup gives a usable country but no city, the default city is only used if there is no
+     * default country, or the default country is the same as the looked up one, so the city never
+     * contradicts the country.
+     *
+     * @param \core\iplookup\location|null $location The result of the IP lookup, or null if there was no lookup.
+     * @return array with the keys 'country' and 'city', either of which may be an empty string.
+     * @since Moodle 6.0
+     */
+    public static function get_default_location(?\core\iplookup\location $location = null): array {
+        global $CFG;
+
+        $countries = get_string_manager()->get_list_of_countries();
+        $defaultcountry = (string) ($CFG->country ?? '');
+        $defaultcity = (string) ($CFG->defaultcity ?? '');
+        $ipcountry = (string) $location?->countrycode;
+        $ipcity = (string) $location?->city;
+
+        if ($ipcountry !== '' && isset($countries[$ipcountry])) {
+            if ($ipcity === '' && $defaultcountry !== '' && $defaultcountry !== $ipcountry) {
+                $defaultcity = '';
+            }
+            return ['country' => $ipcountry, 'city' => $ipcity !== '' ? $ipcity : $defaultcity];
+        }
+
+        return [
+            'country' => isset($countries[$defaultcountry]) ? $defaultcountry : '',
+            'city' => $defaultcity,
+        ];
+    }
 }
 
 // Alias this class to the old name.
