@@ -1,0 +1,11 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The IP lookup page `/iplookup/index.php` now accepts an optional
+        `course` parameter, used together with `user`, to display the lookup
+        within a course context. It throws `invalidipformat` for invalid IP
+        addresses and `cannotviewprofile` if the current user cannot view the
+        user's profile in the course. Private IP addresses no longer throw
+        `iplookupprivate`; the page is displayed with the lookup error instead.
+      type: improved

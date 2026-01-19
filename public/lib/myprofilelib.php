@@ -376,8 +376,18 @@ function core_myprofile_navigation(core_user\output\myprofile\tree $tree, $user,
     // Last ip.
     if (has_capability('moodle/user:viewlastip', $usercontext) && !isset($hiddenfields['lastip'])) {
         if ($user->lastip) {
-            $iplookupurl = new moodle_url('/iplookup/index.php', array('ip' => $user->lastip, 'user' => $user->id));
+            $iplookupurl = new moodle_url('/iplookup/index.php', [
+                'ip' => $user->lastip,
+                'user' => $user->id,
+            ]);
+            if ($course) {
+                $iplookupurl->params(['course' => $course->id]);
+            }
             $ipstring = html_writer::link($iplookupurl, $user->lastip);
+            $locationname = \core\iplookup\lookup::find($user->lastip)->get_display_name();
+            if ($locationname !== '') {
+                $ipstring .= html_writer::empty_tag('br') . s($locationname);
+            }
         } else {
             $ipstring = get_string("none");
         }
