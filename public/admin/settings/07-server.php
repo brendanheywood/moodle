@@ -25,8 +25,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$ADMIN->add('server', new admin_category('taskconfig', new lang_string('taskadmintitle', 'admin')));
+$ADMIN->add('server', new admin_category('cache', new lang_string('caching', 'cache')));
 $ADMIN->add('server', new admin_category('email', new lang_string('categoryemail', 'admin')));
+$ADMIN->add('server', new admin_category('taskconfig', new lang_string('taskadmintitle', 'admin')));
 $ADMIN->add('server', new admin_category('webservicesettings', new lang_string('webservices', 'webservice')));
 
 if ($hassiteconfig) {

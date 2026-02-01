@@ -8916,9 +8916,9 @@ function admin_get_root($reload = false, $requirefulltree = true) {
 
     if (!$ADMIN->loaded) {
         // We process this file first to create categories first and in correct order.
-        require("$CFG->dirroot/$CFG->admin/settings/00-top.php");
+        require_once("$CFG->dirroot/$CFG->admin/settings/00-top.php");
 
-        // Now we process all other files in admin/settings to build the admin tree.
+        // Now we process all top level tabs within admin tree.
         foreach (glob("$CFG->dirroot/$CFG->admin/settings/*.php") as $file) {
             if ($file == "$CFG->dirroot/$CFG->admin/settings/00-top.php") {
                 continue;
@@ -8927,9 +8927,18 @@ function admin_get_root($reload = false, $requirefulltree = true) {
                 // Plugins are loaded last - they may insert pages anywhere.
                 continue;
             }
-            require($file);
+            require_once($file);
         }
-        require("$CFG->dirroot/$CFG->admin/settings/plugins.php");
+
+        // Now we process all sections within top level admin tree.
+        foreach (glob("$CFG->dirroot/$CFG->admin/settings/*/*.php") as $file) {
+            $admincategory = basename($file, '.php');
+// var_dump($file);
+// var_dump($section);
+            require_once($file);
+        }
+
+        require_once("$CFG->dirroot/$CFG->admin/settings/plugins.php");
 
         $ADMIN->loaded = true;
     }

@@ -49,8 +49,8 @@ $ADMIN->add('modules', new admin_category('coursereports', new lang_string('cour
 $ADMIN->add('modules', new admin_category('reportplugins', new lang_string('reports')));
 $ADMIN->add('modules', new admin_category('searchplugins', new lang_string('search', 'admin')));
 $ADMIN->add('modules', new admin_category('tools', new lang_string('tools', 'admin')));
-$ADMIN->add('modules', new admin_category('cache', new lang_string('caching', 'cache')));
-$ADMIN->add('cache', new admin_category('cachestores', new lang_string('cachestores', 'cache')));
+
+
 $ADMIN->add('modules', new admin_category('calendartype', new lang_string('calendartypes', 'calendar')));
 $ADMIN->add('modules', new admin_category('communicationsettings', new lang_string('communication', 'core_communication')));
 $ADMIN->add('modules', new admin_category('sms', new lang_string('sms', 'core_sms')));
@@ -763,22 +763,6 @@ foreach ($plugins as $plugin) {
     $plugin->load_settings($ADMIN, null, $hassiteconfig);
 }
 
-// Now add the Cache plugins
-if ($hassiteconfig) {
-    $ADMIN->add('cache', new admin_externalpage('cacheconfig', new lang_string('cacheconfig', 'cache'), $CFG->wwwroot .'/cache/admin.php'));
-    $ADMIN->add('cache', new admin_externalpage('cachetestperformance', new lang_string('testperformance', 'cache'), $CFG->wwwroot . '/cache/testperformance.php'));
-    $ADMIN->add('cache', new admin_externalpage('cacheusage',
-            new lang_string('cacheusage', 'cache'), $CFG->wwwroot . '/cache/usage.php'));
-    $ADMIN->locate('cachestores')->set_sorting(true);
-    foreach (core_component::get_plugin_list('cachestore') as $plugin => $path) {
-        $settingspath = $path.'/settings.php';
-        if (file_exists($settingspath)) {
-            $settings = new admin_settingpage('cachestore_'.$plugin.'_settings', new lang_string('pluginname', 'cachestore_'.$plugin), 'moodle/site:config');
-            include($settingspath);
-            $ADMIN->add('cachestores', $settings);
-        }
-    }
-}
 
 // Add Calendar type settings.
 if ($hassiteconfig) {
