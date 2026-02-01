@@ -24,48 +24,53 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $temp = new admin_settingpage('messages',
+    $temp = new admin_settingpage(
+        'messages',
         new lang_string('messagingssettings', 'admin'),
         'moodle/site:config',
         empty($CFG->messaging)
     );
 
-    $temp->add(new admin_setting_configcheckbox('messagingallusers',
-            new lang_string('messagingallusers', 'admin'),
-            new lang_string('configmessagingallusers', 'admin'),
-             0)
-    );
-    $temp->add(new admin_setting_configcheckbox('messagingdefaultpressenter',
-            new lang_string('messagingdefaultpressenter', 'admin'),
-            new lang_string('configmessagingdefaultpressenter', 'admin'),
-            1)
-    );
-    $options = array(
+    $temp->add(new admin_setting_configcheckbox(
+        'messagingallusers',
+        new lang_string('messagingallusers', 'admin'),
+        new lang_string('configmessagingallusers', 'admin'),
+        0
+    ));
+    $temp->add(new admin_setting_configcheckbox(
+        'messagingdefaultpressenter',
+        new lang_string('messagingdefaultpressenter', 'admin'),
+        new lang_string('configmessagingdefaultpressenter', 'admin'),
+        1
+    ));
+    $options = [
         DAYSECS => new lang_string('secondstotime86400'),
         WEEKSECS => new lang_string('secondstotime604800'),
         2620800 => new lang_string('nummonths', 'moodle', 1),
         7862400 => new lang_string('nummonths', 'moodle', 3),
         15724800 => new lang_string('nummonths', 'moodle', 6),
-        0 => new lang_string('never')
-    );
+        0 => new lang_string('never'),
+    ];
     $temp->add(new admin_setting_configselect(
-            'messagingdeletereadnotificationsdelay',
-            new lang_string('messagingdeletereadnotificationsdelay', 'admin'),
-            new lang_string('configmessagingdeletereadnotificationsdelay', 'admin'),
-            604800,
-            $options)
-    );
+        'messagingdeletereadnotificationsdelay',
+        new lang_string('messagingdeletereadnotificationsdelay', 'admin'),
+        new lang_string('configmessagingdeletereadnotificationsdelay', 'admin'),
+        604800,
+        $options
+    ));
     $temp->add(new admin_setting_configselect(
-            'messagingdeleteallnotificationsdelay',
-            new lang_string('messagingdeleteallnotificationsdelay', 'admin'),
-            new lang_string('configmessagingdeleteallnotificationsdelay', 'admin'),
-            2620800,
-            $options)
-    );
-    $temp->add(new admin_setting_configcheckbox('messagingallowemailoverride',
+        'messagingdeleteallnotificationsdelay',
+        new lang_string('messagingdeleteallnotificationsdelay', 'admin'),
+        new lang_string('configmessagingdeleteallnotificationsdelay', 'admin'),
+        2620800,
+        $options
+    ));
+    $temp->add(new admin_setting_configcheckbox(
+        'messagingallowemailoverride',
         new lang_string('messagingallowemailoverride', 'admin'),
         new lang_string('configmessagingallowemailoverride', 'admin'),
-        0));
+        0
+    ));
     $ADMIN->add('messaging', $temp);
     $ADMIN->add('messaging', new admin_page_managemessageoutputs());
 

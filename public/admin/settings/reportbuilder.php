@@ -31,7 +31,8 @@ defined('MOODLE_INTERNAL') || die;
 
 /** @var admin_root $ADMIN */
 $ADMIN->add(
-    'reports', new admin_category(
+    'reports',
+    new admin_category(
         'reportbuilder',
         new lang_string('reportbuilder', 'core_reportbuilder'),
         empty($CFG->enablecustomreports)
@@ -39,38 +40,49 @@ $ADMIN->add(
 );
 
 $ADMIN->add(
-    'reportbuilder', new accesscallback(
+    'reportbuilder',
+    new accesscallback(
         'customreports',
         get_string('customreports', 'core_reportbuilder'),
         (new moodle_url('/reportbuilder/index.php'))->out(),
-        static function(accesscallback $accesscallback): bool {
+        static function (accesscallback $accesscallback): bool {
             return permission::can_view_reports_list();
         },
         empty($CFG->enablecustomreports)
     )
 );
 
-$settings = new admin_settingpage('reportbuildersettings', get_string('customreportssettings', 'core_reportbuilder'),
-    'moodle/site:config', empty($CFG->enablecustomreports));
+$settings = new admin_settingpage(
+    'reportbuildersettings',
+    get_string('customreportssettings', 'core_reportbuilder'),
+    'moodle/site:config',
+    empty($CFG->enablecustomreports)
+);
 
 $settings->add(new admin_setting_configtext(
     'customreportslimit',
     new lang_string('customreportslimit', 'core_reportbuilder'),
-    new lang_string('customreportslimit_desc', 'core_reportbuilder'), 0, PARAM_INT));
+    new lang_string('customreportslimit_desc', 'core_reportbuilder'),
+    0,
+    PARAM_INT
+));
 
 $settings->add(new admin_setting_configcheckbox(
     'customreportsliveediting',
     new lang_string('customreportsliveediting', 'core_reportbuilder'),
-    new lang_string('customreportsliveediting_desc', 'core_reportbuilder'), 1));
+    new lang_string('customreportsliveediting_desc', 'core_reportbuilder'),
+    1
+));
 
 $ADMIN->add('reportbuilder', $settings);
 
 $ADMIN->add(
-    'reportbuilder', new accesscallback(
+    'reportbuilder',
+    new accesscallback(
         'reportbuildercustomfields',
         get_string('reportbuildercustomfields', 'core_reportbuilder'),
         (new moodle_url('/reportbuilder/customfield.php'))->out(),
-        static function(): bool {
+        static function (): bool {
             return has_capability('moodle/reportbuilder:configurecustomfields', context_system::instance());
         },
         empty($CFG->enablecustomreports)

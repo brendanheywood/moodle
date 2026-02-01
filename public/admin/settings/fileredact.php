@@ -28,7 +28,6 @@ if (!$ADMIN->locate('file_redactor')) {
     $ADMIN->add('server', new admin_category('file_redactor', get_string('redactor', 'core_files')));
 }
 if ($hassiteconfig) {
-
     $manager = \core\di::get(\core_files\redactor\manager::class);
 
     // Get settings from each service.

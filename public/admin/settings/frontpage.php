@@ -1,11 +1,26 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 // This file defines everything related to frontpage
 
-if (!during_initial_install()) { //do not use during installation
+if (!during_initial_install()) { // do not use during installation
     $frontpagecontext = context_course::instance(SITEID);
 
-    if ($hassiteconfig or has_any_capability(array(
+    if (
+        $hassiteconfig or has_any_capability([
             'moodle/course:update',
             'moodle/role:assign',
             'moodle/restore:restorecourse',
@@ -17,28 +32,32 @@ if (!during_initial_install()) { //do not use during installation
             'moodle/question:viewmine',
             'moodle/question:viewall',
             'moodle/question:movemine',
-            'moodle/question:moveall'), $frontpagecontext)) {
-
+            'moodle/question:moveall'], $frontpagecontext)
+    ) {
         // "frontpage" settingpage
-        $temp = new admin_settingpage('frontpagesettings', new lang_string('frontpagesettings','admin'), 'moodle/course:update', false, $frontpagecontext);
-        $temp->add(new admin_setting_sitesettext('fullname', new lang_string('fullsitename'), '', NULL)); // no default
-        $temp->add(new admin_setting_sitesettext('shortname', new lang_string('shortsitename'), '', NULL)); // no default
+        $temp = new admin_settingpage('frontpagesettings', new lang_string('frontpagesettings', 'admin'), 'moodle/course:update', false, $frontpagecontext);
+        $temp->add(new admin_setting_sitesettext('fullname', new lang_string('fullsitename'), '', null)); // no default
+        $temp->add(new admin_setting_sitesettext('shortname', new lang_string('shortsitename'), '', null)); // no default
         $temp->add(new admin_setting_special_frontpagedesc());
         $temp->add(new admin_setting_courselist_frontpage(false)); // non-loggedin version of the setting (that's what the parameter is for :) )
         $temp->add(new admin_setting_courselist_frontpage(true)); // loggedin version of the setting
 
-        $options = array();
+        $options = [];
         $options[] = new lang_string('unlimited');
-        for ($i=1; $i<100; $i++) {
+        for ($i = 1; $i < 100; $i++) {
             $options[$i] = $i;
         }
-        $temp->add(new admin_setting_configselect('maxcategorydepth', new lang_string('configsitemaxcategorydepth','admin'), new lang_string('configsitemaxcategorydepthhelp','admin'), 2, $options));
+        $temp->add(new admin_setting_configselect('maxcategorydepth', new lang_string('configsitemaxcategorydepth', 'admin'), new lang_string('configsitemaxcategorydepthhelp', 'admin'), 2, $options));
 
-        $temp->add(new admin_setting_configtext('frontpagecourselimit', new lang_string('configfrontpagecourselimit','admin'), new lang_string('configfrontpagecourselimithelp','admin'), 200, PARAM_INT));
+        $temp->add(new admin_setting_configtext('frontpagecourselimit', new lang_string('configfrontpagecourselimit', 'admin'), new lang_string('configfrontpagecourselimithelp', 'admin'), 200, PARAM_INT));
 
-        $temp->add(new admin_setting_sitesetcheckbox('numsections', new lang_string('sitesection'), new lang_string('sitesectionhelp','admin'), 1));
-        $temp->add(new admin_setting_sitesetselect('newsitems', new lang_string('newsitemsnumber'), '', 3,
-             array('0' => '0',
+        $temp->add(new admin_setting_sitesetcheckbox('numsections', new lang_string('sitesection'), new lang_string('sitesectionhelp', 'admin'), 1));
+        $temp->add(new admin_setting_sitesetselect(
+            'newsitems',
+            new lang_string('newsitemsnumber'),
+            '',
+            3,
+            ['0' => '0',
                    '1' => '1',
                    '2' => '2',
                    '3' => '3',
@@ -48,11 +67,12 @@ if (!during_initial_install()) { //do not use during installation
                    '7' => '7',
                    '8' => '8',
                    '9' => '9',
-                   '10' => '10')));
+            '10' => '10']
+        ));
         $temp->add(new admin_setting_configtext('commentsperpage', new lang_string('commentsperpage', 'admin'), '', 15, PARAM_INT));
 
         // front page default role
-        $options = array(0=>new lang_string('none')); // roles to choose from
+        $options = [0 => new lang_string('none')]; // roles to choose from
         $defaultfrontpageroleid = 0;
         $roles = role_fix_names(get_all_roles(), null, ROLENAME_ORIGINALANDSHORT);
         foreach ($roles as $role) {
@@ -64,7 +84,7 @@ if (!during_initial_install()) { //do not use during installation
             }
         }
         if ($defaultfrontpageroleid and (!isset($CFG->defaultfrontpageroleid) or $CFG->defaultfrontpageroleid)) {
-            //frotpage role may not exist in old upgraded sites
+            // frotpage role may not exist in old upgraded sites
             unset($options[0]);
         }
         $temp->add(new admin_setting_configselect('defaultfrontpageroleid', new lang_string('frontpagedefaultrole', 'admin'), '', $defaultfrontpageroleid, $options));

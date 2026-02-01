@@ -29,9 +29,11 @@ defined('MOODLE_INTERNAL') || die();
 if ($hassiteconfig) {
     // Add settings page for AI provider settings.
     $providers = new admin_settingpage('aiprovider', new lang_string('aiproviders', 'ai'));
-    $providers->add(new admin_setting_heading('availableproviders',
+    $providers->add(new admin_setting_heading(
+        'availableproviders',
         get_string('availableproviders', 'core_ai'),
-        get_string('availableproviders_desc', 'core_ai')));
+        get_string('availableproviders_desc', 'core_ai')
+    ));
 
     if (!empty(core_plugin_manager::instance()->get_plugins_of_type("aiprovider"))) {
         // Add call to action to add a new provider.
@@ -59,14 +61,16 @@ if ($hassiteconfig) {
 
     // Add settings page for AI placement settings.
     $placements = new admin_settingpage('aiplacement', new lang_string('aiplacements', 'ai'));
-    $placements->add(new admin_setting_heading('availableplacements',
-            get_string('availableplacements', 'core_ai'),
-            get_string('availableplacements_desc', 'core_ai')));
+    $placements->add(new admin_setting_heading(
+        'availableplacements',
+        get_string('availableplacements', 'core_ai'),
+        get_string('availableplacements_desc', 'core_ai')
+    ));
     $placements->add(new \core_admin\admin\admin_setting_plugin_manager(
-            'aiplacement',
-            \core_ai\table\aiplacement_management_table::class,
-            'manageaiplacements',
-            new lang_string('manageaiplacements', 'core_ai'),
+        'aiplacement',
+        \core_ai\table\aiplacement_management_table::class,
+        'manageaiplacements',
+        new lang_string('manageaiplacements', 'core_ai'),
     ));
     $ADMIN->add('ai', $placements);
 
