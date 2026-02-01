@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+global $SITE;
+
 require_once($CFG->libdir . '/pdflib.php');
 
 use core_admin\local\settings\filesize;
