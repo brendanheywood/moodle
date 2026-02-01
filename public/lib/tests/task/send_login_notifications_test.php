@@ -401,4 +401,65 @@ final class send_login_notifications_test extends \advanced_testcase {
         // While using the same device avoid sending new login notifications even if the IP changes.
         $this->assertCount(0, $messages);
     }
+
+    /**
+     * Log in from the given IP address and return the notification sent for it.
+     *
+     * @param string $ip The IP address the login comes from.
+     * @return string The HTML body of the notification.
+     */
+    private function get_login_notification_body(string $ip): string {
+        global $CFG, $SESSION;
+
+        $CFG->geoip2file = "$CFG->dirroot/lib/tests/fixtures/iplookup/GeoIP2-City-Test.mmdb";
+        \core\session\manager::set_cookies_supported(true);
+        $loginuser = self::getDataGenerator()->create_user();
+        $this->setUser(0);
+
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        $loginuser->lastip = '1.2.3.4.6';
+        $SESSION->isnewsessioncookie = true;
+        @complete_user_login($loginuser);
+
+        $sink = $this->redirectMessages();
+        ob_start();
+        $this->runAdhocTasks(\core\task\send_login_notifications::class);
+        ob_end_clean();
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        return $messages[0]->fullmessagehtml;
+    }
+
+    /**
+     * Test the estimated location is shown in the notification.
+     */
+    public function test_login_notification_location_found(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $body = $this->get_login_notification_body('81.2.69.142');
+
+        $this->assertStringContainsString('81.2.69.142', $body);
+        $this->assertStringContainsString($CFG->wwwroot, $body);
+        $this->assertStringContainsString('Username', $body);
+        $this->assertStringContainsString('Email address', $body);
+        $this->assertStringContainsString('Time', $body);
+        $this->assertStringContainsString('London', $body);
+        $this->assertStringContainsString('England', $body);
+        $this->assertStringContainsString('United Kingdom', $body);
+    }
+
+    /**
+     * Test only the IP address is shown when the lookup finds nothing.
+     */
+    public function test_login_notification_location_unknown(): void {
+        $this->resetAfterTest();
+
+        $body = $this->get_login_notification_body('8.8.8.8');
+
+        $this->assertStringContainsString('8.8.8.8', $body);
+        $this->assertStringNotContainsString('London', $body);
+    }
 }

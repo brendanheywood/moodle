@@ -50,11 +50,19 @@ class send_login_notifications extends adhoc_task {
         $siteurl = $CFG->wwwroot;
         $userfullname = fullname($USER);
         $username = $USER->username;
+        // The old placeholders are still supplied for language packs that have not been updated.
         $useremail = ($USER->username != $USER->email) ? $USER->email : '';
         $logindevice = $customdata->ismoodleapp ? get_string('mobileapp', 'tool_mobile') : '';
         $logindevice .= ' ' . $customdata->useragent;
         $loginip = $customdata->loginip;
         $logintime = userdate($customdata->logintime);
+        $ipdetails = \core\iplookup\lookup::get_request_details_html(
+            $USER,
+            $loginip,
+            trim($logindevice),
+            $customdata->logintime,
+            false,
+        );
 
         $changepasswordlink = (new \moodle_url('/user/preferences.php', ['userid' => $USER->id]))->out(false);
         // Find a better final URL for changing password.
@@ -76,8 +84,18 @@ class send_login_notifications extends adhoc_task {
         $eventdata->notification      = 1;
         $eventdata->subject           = get_string('newloginnotificationtitle', 'moodle', $sitename);
         $eventdata->fullmessageformat = FORMAT_HTML;
-        $info = compact('sitename', 'siteurl', 'userfullname', 'username', 'useremail',
-            'logindevice', 'logintime', 'loginip', 'changepasswordlink');
+        $info = compact(
+            'sitename',
+            'siteurl',
+            'userfullname',
+            'username',
+            'useremail',
+            'logindevice',
+            'logintime',
+            'loginip',
+            'ipdetails',
+            'changepasswordlink',
+        );
         $eventdata->fullmessagehtml   = get_string('newloginnotificationbodyfull', 'moodle', $info);
         $eventdata->fullmessage       = html_to_text($eventdata->fullmessagehtml);
         $eventdata->smallmessage      = get_string('newloginnotificationbodysmall', 'moodle', $username);

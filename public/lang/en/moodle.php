@@ -1496,12 +1496,7 @@ $string['newloginnotificationtitle'] = 'New sign in to your {$a} account';
 $string['newloginnotificationbodysmall'] = 'Your {$a} account was just signed in to from a new device.';
 $string['newloginnotificationbodyfull'] = '<p>Hi {$a->userfullname},</p>
 <p>Your {$a->sitename} account was just signed in to from a new device.</p>
-<ul>
-<li>Your account: {$a->username} {$a->useremail}</li>
-<li>{$a->logintime}</li>
-<li>Device: {$a->logindevice}</li>
-<li>IP: {$a->loginip}</li>
-</ul>
+{$a->ipdetails}
 <p>If this was you, then you don\'t need to do anything.</p>
 <p>If you don\'t recognise this activity, please <a href="{$a->changepasswordlink}">change your password</a>.</p>';
 $string['newpassword'] = 'New password';

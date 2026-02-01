@@ -1,0 +1,8 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The new login notification message now includes an estimated location
+        of the login, available to the `newloginnotificationbodyfull` string as
+        `{$a->location}`.
+      type: improved
