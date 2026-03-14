@@ -991,6 +991,151 @@ final class datalib_test extends \advanced_testcase {
     }
 
     /**
+     * Test user_accesstime_log behaviour: upserts on first access, updates stale records,
+     * skips recent access (in-memory cache or concurrent request), and skips frontpage.
+     *
+     * @covers ::user_accesstime_log
+     */
+    public function test_user_accesstime_log(): void {
+        global $USER, $DB;
+        $this->resetAfterTest();
+
+        $user   = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id);
+        $this->setUser($user);
+
+        // First access: no existing record, should be upserted.
+        $clock = $this->mock_clock_with_frozen(1000000);
+        $USER->lastaccess = 0;
+        unset($USER->currentcourseaccess[$course->id]);
+
+        $this->assertFalse($DB->record_exists('user_lastaccess', ['userid' => $user->id, 'courseid' => $course->id]));
+        user_accesstime_log($course->id);
+        $this->assertEquals(
+            $clock->time(),
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+
+        // Recent access: in-memory cache is fresh, should not update.
+        $clock->set_to(1000010); // Within LASTACCESS_UPDATE_SECS.
+        $USER->currentcourseaccess[$course->id] = 1000000;
+        user_accesstime_log($course->id);
+        $this->assertEquals(
+            1000000,
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+
+        // Stale access: enough time has passed, should update.
+        $stale = 1000000;
+        $now   = $stale + LASTACCESS_UPDATE_SECS + 100;
+        $clock->set_to($now);
+        $USER->currentcourseaccess[$course->id] = $stale;
+        user_accesstime_log($course->id);
+        $this->assertEquals(
+            $now,
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+
+        // Empty session cache but the row was updated recently by a concurrent request: no write.
+        $clock->set_to($now + 10);
+        unset($USER->currentcourseaccess[$course->id]);
+        user_accesstime_log($course->id);
+        $this->assertEquals(
+            $now,
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+
+        // Empty session cache and a stale row: current timestamp should win.
+        $clock->set_to($now + LASTACCESS_UPDATE_SECS + 50);
+        $DB->set_field('user_lastaccess', 'timeaccess', $stale, ['userid' => $user->id, 'courseid' => $course->id]);
+        unset($USER->currentcourseaccess[$course->id]);
+        user_accesstime_log($course->id);
+        $this->assertEquals(
+            $clock->time(),
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+
+        // Frontpage: SITEID should never write user_lastaccess.
+        $DB->delete_records('user_lastaccess', ['userid' => $user->id]);
+        user_accesstime_log(SITEID);
+        $this->assertFalse($DB->record_exists('user_lastaccess', ['userid' => $user->id]));
+    }
+
+    /**
+     * Test that user_accesstime_log does not overwrite a newer timestamp written by a concurrent request
+     * which inserted the row after this request found there was none.
+     *
+     * @covers ::user_accesstime_log
+     */
+    public function test_user_accesstime_log_concurrent_insert_keeps_newer(): void {
+        global $USER, $DB;
+        $this->resetAfterTest();
+
+        $user   = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id);
+        $this->setUser($user);
+
+        $this->mock_clock_with_frozen(1000000);
+        $USER->lastaccess = 0;
+        unset($USER->currentcourseaccess[$course->id]);
+
+        $newer = 1000005;
+        $realdb = $DB;
+        // Simulate a concurrent request inserting a newer row just after we found there was none.
+        $DB = new class ($realdb, $user->id, $course->id, $newer) extends \core\dml\database_proxy {
+            /**
+             * Constructor.
+             *
+             * @param \moodle_database $realdb
+             * @param int $userid
+             * @param int $courseid
+             * @param int $timeaccess
+             */
+            public function __construct(
+                /** @var \moodle_database The real database. */
+                private \moodle_database $realdb,
+                /** @var int The user. */
+                private int $userid,
+                /** @var int The course. */
+                private int $courseid,
+                /** @var int The newer timestamp. */
+                private int $timeaccess,
+            ) {
+            }
+
+            #[\Override]
+            protected function get_database(): \moodle_database {
+                return $this->realdb;
+            }
+
+            #[\Override]
+            public function get_field($table, $return, ?array $conditions = null, $strictness = IGNORE_MISSING) {
+                $result = parent::get_field($table, $return, $conditions, $strictness);
+                if ($table === 'user_lastaccess' && $result === false) {
+                    $this->realdb->insert_record('user_lastaccess', [
+                        'userid' => $this->userid,
+                        'courseid' => $this->courseid,
+                        'timeaccess' => $this->timeaccess,
+                    ]);
+                }
+                return $result;
+            }
+        };
+        try {
+            user_accesstime_log($course->id);
+        } finally {
+            $DB = $realdb;
+        }
+
+        $this->assertEquals(
+            $newer,
+            $DB->get_field('user_lastaccess', 'timeaccess', ['userid' => $user->id, 'courseid' => $course->id])
+        );
+    }
+
+    /**
      * Data provider for test_get_safe_orderby_multiple().
      *
      * @return array

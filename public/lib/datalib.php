@@ -1607,7 +1607,7 @@ function user_accesstime_log($courseid=0) {
         $courseid = SITEID;
     }
 
-    $timenow = time();
+    $timenow = \core\di::get(\core\clock::class)->time();
 
 /// Store site lastaccess time for the current user
     if ($timenow - $USER->lastaccess > LASTACCESS_UPDATE_SECS) {
@@ -1636,23 +1636,12 @@ function user_accesstime_log($courseid=0) {
             // Update course lastaccess for next checks
             $USER->currentcourseaccess[$courseid] = $timenow;
 
-            $last = new stdClass();
-            $last->userid     = $USER->id;
-            $last->courseid   = $courseid;
-            $last->timeaccess = $timenow;
-            try {
-                $DB->insert_record_raw('user_lastaccess', $last, false);
-            } catch (dml_write_exception $e) {
-                // During a race condition we can fail to find the data, then it appears.
-                // If we still can't find it, rethrow the exception.
-                $lastaccess = $DB->get_field('user_lastaccess', 'timeaccess', array('userid' => $USER->id,
-                                                                                    'courseid' => $courseid));
-                if ($lastaccess === false) {
-                    throw $e;
-                }
-                // If we did find it, the race condition was true and another thread has inserted the time for us.
-                // We can just continue without having to do anything.
-            }
+            // Insert only, a concurrent request may have just inserted a newer time.
+            $DB->upsert_record('user_lastaccess', null, [
+                'userid' => $USER->id,
+                'courseid' => $courseid,
+                'timeaccess' => $timenow,
+            ]);
 
         } else if ($timenow - $lastaccess <  LASTACCESS_UPDATE_SECS) {
             // no need to update now, it was updated recently in concurrent login ;-)
