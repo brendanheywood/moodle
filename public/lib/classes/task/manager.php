@@ -86,12 +86,24 @@ class manager {
     protected static ?int $mode = null;
 
     /**
+     * @var adhoc_task[]|null Cached result of get_unique_adhoc_task_classes().
+     */
+    protected static ?array $uniquetaskcache = null;
+
+    /**
+     * @var int The $timestart that $uniquetaskcache was populated for.
+     */
+    protected static int $uniquetaskcachestart = 0;
+
+    /**
      * Reset the state of the task manager.
      */
     public static function reset_state(): void {
         self::$miniqueue = [];
         self::$numtasks = 0;
         self::$mode = null;
+        self::$uniquetaskcache = null;
+        self::$uniquetaskcachestart = 0;
     }
 
     /**
@@ -407,7 +419,30 @@ class manager {
             }
             throw $e;
         }
+
+        self::invalidate_class_cache_if_new_class_due($record->classname, $record->nextruntime);
+
         return $result;
+    }
+
+    /**
+     * Drop the cached list of unique task classes if a task that is now due is of a class the list doesn't contain.
+     *
+     * Anything else leaves the list correct, so it keeps the cache from being cleared more often than needed.
+     *
+     * @param string $classname The class of the task that was added or made runnable.
+     * @param int $nextruntime When the task is next due.
+     */
+    private static function invalidate_class_cache_if_new_class_due(string $classname, int $nextruntime): void {
+        $clock = \core\di::get(\core\clock::class);
+
+        if (
+            self::$uniquetaskcache !== null &&
+            !isset(self::$uniquetaskcache[$classname]) &&
+            $nextruntime <= $clock->time()
+        ) {
+            self::$uniquetaskcache = null;
+        }
     }
 
     /**
@@ -448,6 +483,8 @@ class manager {
                 'nextruntime' => $clock->time() - 1,
                 'faildelay' => 0,
             ]);
+
+            self::invalidate_class_cache_if_new_class_due($record->classname, $clock->time() - 1);
         }
     }
 
@@ -869,6 +906,60 @@ class manager {
     }
 
     /**
+     * Returns one adhoc_task instance per unique classname that has tasks due to run.
+     *
+     * Used by {@see get_next_adhoc_task} to determine how many distinct task types are
+     * currently in the queue so that concurrency slots can be distributed fairly.
+     *
+     * Results are statically cached for 60 seconds to avoid repeated expensive queries
+     * when get_next_adhoc_task() is called repeatedly by a cron runner. The cache is per PHP
+     * process, so each cron runner has its own and they are not shared. Pass $fresh = true to bypass
+     * the cache and repopulate it — used when the miniqueue needs filling and an accurate
+     * class count is required for slot calculation. A cache populated within the same second
+     * counts as fresh, so a single call to get_next_adhoc_task() does not query twice.
+     * Callers are expected to pass the current time as $timestart, so the age of the cache is judged by how far
+     * $timestart has moved since it was populated. A call asking about a very different time always queries.
+     *
+     * The returned tasks are blank instances built from the classname alone, not queued tasks, and the same
+     * instances are returned to every caller until the cache expires. Treat them as read-only and only use them
+     * to read per-class values, such as {@see adhoc_task::get_concurrency_limit()}.
+     *
+     * @param int $timestart Only consider tasks whose nextruntime is before this timestamp.
+     * @param bool $fresh If true, bypass the cache and run a fresh query.
+     * @return adhoc_task[] Keyed by classname, one instance per unique class.
+     */
+    public static function get_unique_adhoc_task_classes(int $timestart, bool $fresh = false): array {
+        global $DB;
+
+        if (self::$uniquetaskcache !== null) {
+            // A fresh result is still wanted, but one fetched for the same second is as fresh as a new query.
+            $maxage = $fresh ? 0 : MINSECS - 1;
+            if (abs($timestart - self::$uniquetaskcachestart) <= $maxage) {
+                return self::$uniquetaskcache;
+            }
+        }
+
+        $records = $DB->get_records_sql(
+            'SELECT classname FROM {task_adhoc} WHERE nextruntime < :timestart GROUP BY classname',
+            ['timestart' => $timestart]
+        );
+
+        $tasks = [];
+        foreach ($records as $uniqueclassname => $record) {
+            try {
+                $tasks[$uniqueclassname] = self::adhoc_task_from_record($record);
+            } catch (\moodle_exception $e) {
+                debugging("Failed to load task: $record->classname", DEBUG_DEVELOPER, $e->getTrace());
+            }
+        }
+
+        self::$uniquetaskcache = $tasks;
+        self::$uniquetaskcachestart = $timestart;
+
+        return self::$uniquetaskcache;
+    }
+
+    /**
      * This function will dispatch the next adhoc task in the queue. The task will be handed out
      * with an open lock - possibly on the entire cron process. Make sure you call either
      * {@link adhoc_task_failed} or {@link adhoc_task_complete} to release the lock and reschedule the task.
@@ -885,32 +976,34 @@ class manager {
         $concurrencylimit = get_config('core', 'task_adhoc_concurrency_limit');
         $cachedqueuesize = 1200;
 
-        $uniquetasksinqueue = [];
-        foreach (
-            $DB->get_records_sql(
-                'SELECT classname FROM {task_adhoc} WHERE nextruntime < :timestart GROUP BY classname',
-                ['timestart' => $timestart]
-            ) as $uniqueclassname => $record
-        ) {
-            try {
-                $uniquetasksinqueue[$uniqueclassname] = self::adhoc_task_from_record($record);
-            } catch (\moodle_exception $e) {
-                debugging("Failed to load task: $record->classname", DEBUG_DEVELOPER, $e->getTrace());
-            }
-        }
+        $uniquetasksinqueue = self::get_unique_adhoc_task_classes($timestart);
 
+        // The cached list is enough to notice that the mix of classes changed. $tasksforslots below can be fresher.
         if (!isset(self::$numtasks) || self::$numtasks !== count($uniquetasksinqueue)) {
             self::$numtasks = count($uniquetasksinqueue);
             self::$miniqueue = [];
         }
 
+        /*
+         * When the miniqueue needs filling, use a fresh unique-class query rather than the
+         * cached result. The cached count is sufficient for the change-detection check above,
+         * but slot distribution and per-task concurrency limits must reflect any task classes
+         * that have been queued since the cache was last populated (within the 60s TTL).
+         */
+        $tasksforslots = empty(self::$miniqueue)
+            ? self::get_unique_adhoc_task_classes($timestart, true)
+            : $uniquetasksinqueue;
+
         $concurrencylimits = [];
         if ($checklimits) {
-            $concurrencylimits = array_map(
-                function ($task) {
-                    return $task->get_concurrency_limit();
-                },
-                $uniquetasksinqueue
+            $concurrencylimits = array_filter(
+                array_map(
+                    function ($task) {
+                        return $task->get_concurrency_limit();
+                    },
+                    $tasksforslots
+                ),
+                fn($limit) => $limit > 0
             );
         }
 
@@ -927,7 +1020,7 @@ class manager {
          * We use the short-ternary to force the value to 1 in the case when the number of tasks
          * exceeds the runners (e.g., there are 8 tasks and 4 runners, ⌊4/(8+1)⌋ = 0).
          */
-        $slots = floor($concurrencylimit / (count($uniquetasksinqueue) + 1)) ?: 1;
+        $slots = floor($concurrencylimit / (count($tasksforslots) + 1)) ?: 1;
         if (empty(self::$miniqueue)) {
             self::$mode = self::ADHOC_TASK_QUEUE_MODE_DISTRIBUTING;
             self::$miniqueue = self::get_candidate_adhoc_tasks(
@@ -970,14 +1063,29 @@ class manager {
         /*
          * If this happens that means each task has consumed its fair share of capacity, but there's still
          * runners left over (and we are one of them). Fetch tasks without checking slot limits.
+         *
+         * Recompute concurrency limits from a fresh query here: if the miniqueue was non-empty when
+         * entering this call, $concurrencylimits was built from the stale cached class list. Any task
+         * class that arrived during the cache TTL would be absent from the allow list and silently
+         * excluded. A fresh query ensures new classes are included.
          */
         if (empty(self::$miniqueue) && array_sum(array_column($runningtasks, 'running')) < $concurrencylimit) {
             self::$mode = self::ADHOC_TASK_QUEUE_MODE_FILLING;
+            $fillinglimits = [];
+            if ($checklimits) {
+                $fillinglimits = array_filter(
+                    array_map(
+                        fn($task) => $task->get_concurrency_limit(),
+                        self::get_unique_adhoc_task_classes($timestart, true)
+                    ),
+                    fn($limit) => $limit > 0
+                );
+            }
             self::$miniqueue = self::get_candidate_adhoc_tasks(
                 $timestart,
                 $cachedqueuesize,
                 false,
-                $concurrencylimits
+                $fillinglimits
             );
         }
 
@@ -1063,7 +1171,8 @@ class manager {
      * @param int $timestart Only return tasks where nextruntime is less than this value
      * @param int $limit Limit the list to this many results
      * @param int|null $runmax Only return tasks that have less than this value currently running
-     * @param array $pertasklimits An array of classname => limit specifying how many instance of a task may be returned
+     * @param array $pertasklimits An array of classname => limit specifying how many instance of a task may be returned.
+     *      Classes that are not listed are not restricted by this, only by $runmax.
      * @return array Array of candidate tasks
      */
     public static function get_candidate_adhoc_tasks(
@@ -1091,6 +1200,24 @@ class manager {
 
         $pertasksql = implode(" OR ", array_column($pertaskclauses, 'sql'));
         $pertaskparams = $pertaskclauses ? array_merge(...array_column($pertaskclauses, 'params')) : [];
+
+        /*
+         * The per-task clauses should act as per-class restrictions, not as an allow list.
+         * Without this extra clause, any task class that is not in $pertasklimits (e.g. a
+         * class that arrived after the unique-class cache was populated) would be silently
+         * excluded. Adding OR (class NOT IN (...)) ensures classes with no custom limit
+         * pass through freely, subject only to $runmax.
+         */
+        if (!empty($pertaskclauses)) {
+            [$notinsql, $notinparams] = $DB->get_in_or_equal(
+                array_keys($pertasklimits),
+                SQL_PARAMS_NAMED,
+                'nolimit',
+                false
+            );
+            $pertasksql = "($pertasksql) OR (q.classname $notinsql)";
+            $pertaskparams = array_merge($pertaskparams, $notinparams);
+        }
 
         $params = ['timestart' => $timestart] +
                 ($runmax ? ['runmax' => $runmax] : []) +

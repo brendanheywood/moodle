@@ -1641,4 +1641,314 @@ final class adhoc_task_test extends \advanced_testcase {
 
         \core\task\manager::build_task_identity_hash($task);
     }
+
+    /**
+     * Test that get_unique_adhoc_task_classes returns one instance per class.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_returns_one_per_class(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        // Queue three tasks: two of the same class, one of a different class.
+        manager::queue_adhoc_task(new adhoc_test_task());
+        manager::queue_adhoc_task(new adhoc_test_task());
+        manager::queue_adhoc_task(new adhoc_test2_task());
+
+        $result = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+
+        $this->assertCount(2, $result, 'Should return one entry per unique class');
+        $classes = array_map('get_class', $result);
+        $this->assertContains(\core\task\adhoc_test_task::class, $classes);
+        $this->assertContains(\core\task\adhoc_test2_task::class, $classes);
+    }
+
+    /**
+     * Test that get_unique_adhoc_task_classes only includes tasks due before timestart.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_respects_timestart(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $now = $clock->time();
+
+        // Queue one task due now and one scheduled far in the future.
+        manager::queue_adhoc_task(new adhoc_test_task());
+
+        $futuretask = new adhoc_test2_task();
+        $futuretask->set_next_run_time($now + DAYSECS);
+        manager::queue_adhoc_task($futuretask);
+
+        // Only the task due now should appear.
+        $result = manager::get_unique_adhoc_task_classes($now + 1);
+        $this->assertCount(1, $result);
+        $this->assertInstanceOf(\core\task\adhoc_test_task::class, reset($result));
+    }
+
+    /**
+     * Test that get_unique_adhoc_task_classes caches results for 60 seconds.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_caches_for_one_minute(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+
+        $result1 = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+        $this->assertCount(1, $result1);
+
+        // Queue a class that is not yet due. It falls due during the window, but the cache is allowed to be stale until it expires.
+        $task = new adhoc_test2_task();
+        $task->set_next_run_time($clock->time() + 30);
+        manager::queue_adhoc_task($task);
+
+        $clock->bump(59);
+        $result2 = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+        $this->assertCount(1, $result2, 'Cache should still be warm after 59 seconds');
+
+        // After 60 seconds the cache expires and the new task becomes visible.
+        $clock->bump(2);
+        $result3 = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+        $this->assertCount(2, $result3, 'Cache should have expired after 61 seconds total');
+    }
+
+    /**
+     * Test that a warm cache is not reused for a very different $timestart.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_cache_respects_timestart(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $now = $clock->time();
+
+        $task = new adhoc_test_task();
+        $task->set_next_run_time($now + 1000);
+        manager::queue_adhoc_task($task);
+
+        // Nothing is due yet, which gets cached.
+        $this->assertCount(0, manager::get_unique_adhoc_task_classes($now));
+        $this->assertCount(0, manager::get_unique_adhoc_task_classes($now + 30), 'Close timestart reuses the cache');
+
+        // A much later timestart must not be answered from the cache.
+        $this->assertCount(1, manager::get_unique_adhoc_task_classes($now + 2000));
+    }
+
+    /**
+     * Test that queueing only invalidates the class cache when it would change the answer.
+     *
+     * @covers \core\task\manager::queue_adhoc_task
+     */
+    public function test_queue_adhoc_task_invalidates_unique_class_cache_only_when_needed(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $time = $clock->time() + 1;
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $cached = manager::get_unique_adhoc_task_classes($time);
+        $this->assertCount(1, $cached);
+
+        // Another task of an already cached class keeps the cache.
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $this->assertSame($cached, manager::get_unique_adhoc_task_classes($time));
+
+        // A new class that is not yet due keeps the cache.
+        $future = new adhoc_test2_task();
+        $future->set_next_run_time($clock->time() + 30);
+        manager::queue_adhoc_task($future);
+        $this->assertSame($cached, manager::get_unique_adhoc_task_classes($time));
+
+        // A new class that is due now drops the cache.
+        $clock->bump(1);
+        manager::queue_adhoc_task(new adhoc_test3_task());
+        $this->assertCount(2, manager::get_unique_adhoc_task_classes($clock->time() + 1));
+    }
+
+    /**
+     * Test that a task skipped by the classname filter doesn't hide a new class queued later.
+     *
+     * The skipped task keeps the miniqueue non-empty and the frozen clock never lets the class cache expire.
+     *
+     * @covers \core\task\manager::get_next_adhoc_task
+     */
+    public function test_get_next_adhoc_task_finds_new_class_while_skipped_task_remains_queued(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $this->assertNull(manager::get_next_adhoc_task($clock->time(), true, adhoc_test2_task::class));
+
+        manager::queue_adhoc_task(new adhoc_test2_task());
+
+        $task = manager::get_next_adhoc_task($clock->time(), true, adhoc_test2_task::class);
+        $this->assertInstanceOf(adhoc_test2_task::class, $task);
+        manager::adhoc_task_complete($task);
+    }
+
+    /**
+     * Test that a task due exactly now is seen by a caller that asks about the next second.
+     *
+     * @covers \core\task\manager::queue_adhoc_task
+     */
+    public function test_queue_adhoc_task_invalidates_unique_class_cache_for_task_due_now(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $this->assertCount(1, manager::get_unique_adhoc_task_classes($clock->time() + 1));
+
+        $task = new adhoc_test2_task();
+        $task->set_next_run_time($clock->time());
+        manager::queue_adhoc_task($task);
+        $this->assertCount(2, manager::get_unique_adhoc_task_classes($clock->time() + 1));
+    }
+
+    /**
+     * Test that reviving an exhausted task of a class that isn't cached drops the cache.
+     *
+     * @covers \core\task\manager::queue_adhoc_task
+     */
+    public function test_reviving_adhoc_task_invalidates_unique_class_cache(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        $task = new adhoc_test2_task();
+        $task->set_next_run_time($clock->time() + 1000);
+        $id = manager::queue_adhoc_task($task, true);
+        $DB->set_field('task_adhoc', 'attemptsavailable', 0, ['id' => $id]);
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $this->assertCount(1, manager::get_unique_adhoc_task_classes($clock->time() + 1));
+
+        manager::queue_adhoc_task(new adhoc_test2_task(), true);
+        $this->assertCount(2, manager::get_unique_adhoc_task_classes($clock->time() + 1));
+    }
+
+    /**
+     * Test that reset_state() invalidates the get_unique_adhoc_task_classes cache.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_cache_cleared_by_reset_state(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        manager::queue_adhoc_task(new adhoc_test_task());
+
+        $result1 = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+        $this->assertCount(1, $result1);
+
+        // Add a second task class and immediately reset state.
+        manager::queue_adhoc_task(new adhoc_test2_task());
+        manager::reset_state();
+
+        // Cache is gone — should see both classes immediately.
+        $result2 = manager::get_unique_adhoc_task_classes($clock->time() + 1);
+        $this->assertCount(2, $result2, 'reset_state() should have cleared the cache');
+    }
+
+    /**
+     * Test that a new task class queued within the cache TTL is still returned by get_next_adhoc_task.
+     *
+     * If the cache was primed when only one class was in the queue, a second class queued
+     * within the 60-second TTL must still be dispatchable. Queueing a due task of a new class
+     * clears the cache, so the new class is seen straight away.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_unique_adhoc_task_classes_cache_hides_new_task_class(): void {
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+
+        // Prime the cache with one class already in the queue.
+        manager::queue_adhoc_task(new adhoc_test_task());
+        $task1 = manager::get_next_adhoc_task($clock->time() + 1);
+        manager::adhoc_task_complete($task1);
+        // Deliberately do NOT call reset_state() — the unique-class cache is now warm
+        // with only adhoc_test_task. The miniqueue is empty (task1 was dispatched).
+
+        // A new class of task arrives — still within the 60-second cache window.
+        $clock->bump(5);
+        manager::queue_adhoc_task(new adhoc_test2_task());
+
+        // The new task class should be dispatchable immediately even though the cached
+        // unique-class list does not include it yet.
+        $task2 = manager::get_next_adhoc_task($clock->time() + 1);
+        $this->assertInstanceOf(
+            adhoc_test2_task::class,
+            $task2,
+            'Newly queued task class should be returned by get_next_adhoc_task'
+        );
+        manager::adhoc_task_complete($task2);
+    }
+
+    /**
+     * Test that when $miniqueue starts non-empty and the distributing-mode filter then empties it,
+     * the filling-mode refill still returns a task class that arrived in the meantime, even though
+     * it is not in the per-task limits that were built earlier.
+     *
+     * This only matters for task classes with a custom concurrency limit > 0.
+     *
+     * @covers \core\task\manager::get_unique_adhoc_task_classes
+     */
+    public function test_get_next_adhoc_task_filling_mode_misses_new_class_with_stale_limits(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $now = $clock->time();
+
+        // Global concurrency limit of 2; adhoc_test_task has a per-class limit of 1.
+        set_config('task_adhoc_concurrency_limit', 2);
+        $CFG->task_concurrency_limit = [\core\task\adhoc_test_task::class => 1];
+
+        // Queue two adhoc_test_task instances.
+        manager::queue_adhoc_task(new adhoc_test_task());
+        manager::queue_adhoc_task(new adhoc_test_task());
+
+        // First call: primes the unique-class cache ([adhoc_test_task]) and fills miniqueue.
+        $task1 = manager::get_next_adhoc_task($now + 1);
+        $this->assertInstanceOf(adhoc_test_task::class, $task1);
+
+        // Mark task1 as running in the DB so it counts toward the per-class running total.
+        manager::adhoc_task_starting($task1);
+
+        // A new class arrives — still within the 60s cache window.
+        $clock->bump(5);
+        manager::queue_adhoc_task(new adhoc_test2_task());
+
+        // Second call:
+        // - miniqueue is non-empty (still has the second adhoc_test_task record)
+        // - $tasksforslots = stale cache [adhoc_test_task] → $concurrencylimits = [adhoc_test_task => 1]
+        // - distributing filter: adhoc_test_task has running=1 >= slots=1 → miniqueue empties
+        // - filling mode reuses stale $concurrencylimits with allow list (adhoc_test_task only)
+        // - adhoc_test2_task is not in the allow list → missed for this iteration.
+        $task2 = manager::get_next_adhoc_task($now + 6);
+        $this->assertNotNull($task2, 'A task should be available');
+        $this->assertInstanceOf(
+            adhoc_test2_task::class,
+            $task2,
+            'adhoc_test2_task should be dispatched as adhoc_test_task has exhausted its concurrency slot'
+        );
+
+        manager::adhoc_task_complete($task2);
+        manager::adhoc_task_complete($task1);
+    }
 }

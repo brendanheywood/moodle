@@ -1,0 +1,12 @@
+issueNumber: MDL-88288
+notes:
+  core:
+    - message: >-
+        At high load, get_next_adhoc_task() spent much of its time repeatedly querying the database for
+        the list of task classes that are due to run. A new method,
+        \core\task\manager::get_unique_adhoc_task_classes(), returns one blank instance per task class
+        that is due to run, and caches the result per PHP process for up to a minute to avoid that
+        query. The instances are shared, so treat them as read-only. As part of this, the
+        $pertasklimits argument of \core\task\manager::get_candidate_adhoc_tasks() no longer excludes
+        task classes that are not listed in it; they are now limited only by $runmax.
+      type: improved
