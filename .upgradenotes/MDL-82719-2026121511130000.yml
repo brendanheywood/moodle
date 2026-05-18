@@ -1,0 +1,12 @@
+issueNumber: MDL-82719
+notes:
+  core:
+    - message: >-
+        authenticate_user_login() has a new $skippasswordpolicy parameter.
+        Authentication plugins that log users in without a real password (for
+        example single sign-on flows passing a session key, empty or random
+        password) should pass true to avoid a confusing password policy
+        notification when $CFG->passwordpolicycheckonlogin is enabled. It is
+        independent of $ignorelockout, which only affects the account lockout
+        check.
+      type: improved
