@@ -164,16 +164,63 @@ final class provider_test extends \core\tests\plugin_checks_testcase {
     }
 
     /**
-     * Test that all providers implement some form of compliant provider.
+     * Test that all core providers implement some form of compliant provider.
      *
      * @param string $component frankenstyle component name, e.g. 'mod_assign'
      * @param string $classname the fully qualified provider classname
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('get_component_list')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('get_core_component_list')]
     #[\PHPUnit\Framework\Attributes\Group('plugin_checks')]
-    public function test_all_providers_compliant($component, $classname): void {
+    #[\PHPUnit\Framework\Attributes\CoversNothing]
+    public function test_core_providers_compliant($component, $classname): void {
         $manager = new manager();
         $this->assertTrue($manager->component_is_compliant($component));
+    }
+
+    /**
+     * Returns the component list filtered to core (standard) components only.
+     *
+     * @return array
+     */
+    public static function get_core_component_list(): array {
+        return array_filter(self::get_component_list(), fn($c): bool => self::is_core_component($c['component']));
+    }
+
+    /**
+     * Test that all third-party providers implement some form of compliant provider.
+     *
+     * @param string $component frankenstyle component name, e.g. 'mod_assign'
+     * @param string $classname the fully qualified provider classname
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('get_thirdparty_component_list')]
+    #[\PHPUnit\Framework\Attributes\Group('plugin_checks')]
+    #[\PHPUnit\Framework\Attributes\CoversNothing]
+    public function test_thirdparty_providers_compliant($component, $classname): void {
+        $manager = new manager();
+        $this->assertTrue($manager->component_is_compliant($component));
+    }
+
+    /**
+     * Returns the component list of everything that is not core, so no component is ever left untested.
+     *
+     * @return array
+     */
+    public static function get_thirdparty_component_list(): array {
+        return array_filter(self::get_component_list(), fn($c): bool => !self::is_core_component($c['component']));
+    }
+
+    /**
+     * Whether a component is part of core (core subsystems or standard plugins).
+     *
+     * @param string $component frankenstyle component name
+     * @return bool
+     */
+    protected static function is_core_component(string $component): bool {
+        if ($component === 'core' || str_starts_with($component, 'core_')) {
+            return true;
+        }
+        $info = \core_plugin_manager::instance()->get_plugin_info($component);
+        return $info !== null && $info->is_standard();
     }
 
     /**
