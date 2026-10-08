@@ -95,10 +95,15 @@ class core_renderer_cli extends core_renderer {
      */
     public function render_progress_bar(progress_bar $bar) {
         $size = 55; // The width of the progress bar in chars.
-        $ascii = "\n";
+        $ascii = '';
 
         if (stream_isatty(STDOUT)) {
+            // Reserve two rows (bar + status message) up front, matching the two rows that
+            // render_progress_bar_update() rewrites on every update via <cursor:up>. Without
+            // this, the first update would move up one row too many and clobber whatever
+            // was printed just before the progress bar was created.
             $ascii .= "[" . str_repeat(' ', $size) . "] 0% \n";
+            $ascii .= "<line:erase>\n";
             return cli_ansi_format($ascii);
         }
 
@@ -154,8 +159,8 @@ class core_renderer_cli extends core_renderer {
 
             $ascii .= '<cursor:up>';
             $ascii .= '<cursor:up>';
-            $ascii .= sprintf("[$bar] %3.1f%% %-22s\n", $percent, $estimate);
-            $ascii .= sprintf("%-80s\n", $msg);
+            $ascii .= sprintf("[$bar] %3.1f%% %-22s<line:erase>\n", $percent, $estimate);
+            $ascii .= sprintf("%-80s<line:erase>\n", $msg);
             return cli_ansi_format($ascii);
         }
 
