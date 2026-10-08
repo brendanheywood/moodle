@@ -270,6 +270,10 @@ function cli_ansi_format(string $message): string {
         "<cursor:down>"     => "\033[1B",
         "<cursor:forward>"  => "\033[1C",
         "<cursor:back>"     => "\033[1D",
+
+        // Erase from the cursor to the end of the current line, so redrawing a line that is
+        // shorter than what was previously there doesn't leave stray trailing characters.
+        "<line:erase>"      => "\033[K",
     ];
 
     $colours = [
