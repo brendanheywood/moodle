@@ -251,6 +251,47 @@ function cli_logo($padding=2, $return=false) {
 }
 
 /**
+ * Get the width of the terminal in columns.
+ *
+ * The result is cached for a short time so this is cheap to call repeatedly, while still
+ * picking up the terminal being resized.
+ *
+ * @param int $default Width to return if it cannot be determined.
+ * @return int
+ */
+function cli_get_terminal_width(int $default = 80): int {
+    static $width = null;
+    static $checked = 0;
+
+    if ($width !== null && microtime(true) - $checked < 1) {
+        return $width;
+    }
+
+    $detected = 0;
+    if (function_exists('shell_exec')) {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $output = @shell_exec('mode con');
+            if ($output && preg_match('/Columns:\s*(\d+)/i', $output, $matches)) {
+                $detected = (int) $matches[1];
+            }
+        } else {
+            // Query the controlling terminal directly so a redirected stdin doesn't break detection.
+            $output = @shell_exec('stty -F /dev/tty size 2>/dev/null || stty size 2>/dev/null');
+            if ($output && preg_match('/^\d+ (\d+)/', trim($output), $matches)) {
+                $detected = (int) $matches[1];
+            }
+        }
+    }
+    if ($detected <= 0) {
+        $detected = (int) getenv('COLUMNS');
+    }
+
+    $width = $detected > 0 ? $detected : $default;
+    $checked = microtime(true);
+    return $width;
+}
+
+/**
  * Substitute cursor, colour, and bell placeholders in a CLI output to ANSI escape characters when ANSI is available.
  *
  * @param string $message

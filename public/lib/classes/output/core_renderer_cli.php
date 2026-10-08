@@ -98,6 +98,7 @@ class core_renderer_cli extends core_renderer {
         $ascii = '';
 
         if (stream_isatty(STDOUT)) {
+            $size = $this->get_tty_bar_size();
             // Reserve two rows (bar + status message) up front, matching the two rows that
             // render_progress_bar_update() rewrites on every update via <cursor:up>. Without
             // this, the first update would move up one row too many and clobber whatever
@@ -110,6 +111,17 @@ class core_renderer_cli extends core_renderer {
         $this->progressmaximums[$bar->get_id()] = 0;
         $ascii .= '[';
         return $ascii;
+    }
+
+    /**
+     * Gets the width of the progress bar so that a full row fits within the terminal.
+     *
+     * @return int
+     */
+    protected function get_tty_bar_size(): int {
+        // Bar brackets, spaces, "100.0%" and a 22 char estimate, plus one spare column to avoid wrapping.
+        $overhead = 32 + 1;
+        return max(10, min(55, cli_get_terminal_width() - $overhead));
     }
 
     /**
@@ -134,6 +146,8 @@ class core_renderer_cli extends core_renderer {
         // to move the cursor and redraw the complete progress bar each time
         // it is updated.
         if (stream_isatty(STDOUT)) {
+            $width = cli_get_terminal_width();
+            $size = $this->get_tty_bar_size();
             $colour = $percent == 100 ? 'green' : 'blue';
 
             $done = $percent * $size * 0.01;
@@ -159,8 +173,12 @@ class core_renderer_cli extends core_renderer {
 
             $ascii .= '<cursor:up>';
             $ascii .= '<cursor:up>';
-            $ascii .= sprintf("[$bar] %3.1f%% %-22s<line:erase>\n", $percent, $estimate);
-            $ascii .= sprintf("%-80s<line:erase>\n", $msg);
+            // Keep each row shorter than the terminal width, otherwise it wraps onto a second
+            // row and the cursor-up movements above no longer land on the start of the bar.
+            $suffix = core_text::substr(sprintf("%3.1f%% %s", $percent, $estimate), 0, max(0, $width - $size - 3));
+            $msg = core_text::substr($msg, 0, $width - 1);
+            $ascii .= "[$bar] $suffix<line:erase>\n";
+            $ascii .= "$msg<line:erase>\n";
             return cli_ansi_format($ascii);
         }
 
