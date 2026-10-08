@@ -41,6 +41,9 @@ class core_renderer_cli extends core_renderer {
      */
     private $progressmaximums = [];
 
+    /** @var array $progressclosed Tracks which non-tty progress bars have been closed. */
+    private $progressclosed = [];
+
     /**
      * Returns the page header.
      *
@@ -97,7 +100,7 @@ class core_renderer_cli extends core_renderer {
         $size = 55; // The width of the progress bar in chars.
         $ascii = '';
 
-        if (stream_isatty(STDOUT)) {
+        if ($this->is_tty()) {
             $size = $this->get_tty_bar_size();
             // Reserve two rows (bar + status message) up front, matching the two rows that
             // render_progress_bar_update() rewrites on every update via <cursor:up>. Without
@@ -109,8 +112,18 @@ class core_renderer_cli extends core_renderer {
         }
 
         $this->progressmaximums[$bar->get_id()] = 0;
+        unset($this->progressclosed[$bar->get_id()]);
         $ascii .= '[';
         return $ascii;
+    }
+
+    /**
+     * Whether output is going to a terminal that supports cursor movement.
+     *
+     * @return bool
+     */
+    protected function is_tty(): bool {
+        return stream_isatty(STDOUT);
     }
 
     /**
@@ -145,7 +158,7 @@ class core_renderer_cli extends core_renderer {
         // If we are rendering to a terminal then we can safely use ansii codes
         // to move the cursor and redraw the complete progress bar each time
         // it is updated.
-        if (stream_isatty(STDOUT)) {
+        if ($this->is_tty()) {
             $width = cli_get_terminal_width();
             $size = $this->get_tty_bar_size();
             $colour = $percent == 100 ? 'green' : 'blue';
@@ -189,10 +202,14 @@ class core_renderer_cli extends core_renderer {
         $delta = max(0, $done - $this->progressmaximums[$id]);
 
         $ascii .= str_repeat('#', $delta);
-        if ($percent >= 100 && $delta > 0) {
+        $this->progressmaximums[$id] += $delta;
+
+        // The visible bar can already be full before 100% due to rounding, so close it based on
+        // the percentage, and only once.
+        if ($percent >= 100 && empty($this->progressclosed[$id])) {
+            $this->progressclosed[$id] = true;
             $ascii .= sprintf("] %3.1f%%", $percent) . "\n$msg\n";
         }
-        $this->progressmaximums[$id] += $delta;
         return $ascii;
     }
 
