@@ -374,4 +374,164 @@ class date extends base {
             "{$this->name}_unit" => self::DATE_UNIT_WEEK,
         ];
     }
+
+    /** @var int[] Relative unit suffixes used in URLs */
+    private const URL_UNITS = [
+        'min' => self::DATE_UNIT_MINUTE,
+        'h' => self::DATE_UNIT_HOUR,
+        'd' => self::DATE_UNIT_DAY,
+        'w' => self::DATE_UNIT_WEEK,
+        'mo' => self::DATE_UNIT_MONTH,
+        'y' => self::DATE_UNIT_YEAR,
+    ];
+
+    /** @var int[] Unit names used in URLs for the "current" operator, e.g. "this-week" */
+    private const URL_CURRENT_UNITS = [
+        'minute' => self::DATE_UNIT_MINUTE,
+        'hour' => self::DATE_UNIT_HOUR,
+        'day' => self::DATE_UNIT_DAY,
+        'week' => self::DATE_UNIT_WEEK,
+        'month' => self::DATE_UNIT_MONTH,
+        'year' => self::DATE_UNIT_YEAR,
+    ];
+
+    #[\Override]
+    public function url_empty_operators(): array {
+        return ['=' => self::DATE_EMPTY, '!=' => self::DATE_NOT_EMPTY];
+    }
+
+    #[\Override]
+    public function to_url_expressions(array $values): ?array {
+        $unit = (int) ($values["{$this->name}_unit"] ?? self::DATE_UNIT_DAY);
+        $amount = (int) ($values["{$this->name}_value"] ?? 1);
+        $suffix = array_search($unit, self::URL_UNITS);
+        $operator = (int) ($values["{$this->name}_operator"] ?? self::DATE_ANY);
+
+        switch ($operator) {
+            case self::DATE_EMPTY:
+            case self::DATE_NOT_EMPTY:
+                return parent::to_url_expressions($values);
+            case self::DATE_PAST:
+                return [['<', 'now']];
+            case self::DATE_FUTURE:
+                return [['>', 'now']];
+            case self::DATE_RANGE:
+                $expressions = [];
+                foreach (['from' => '>=', 'to' => '<='] as $key => $symbol) {
+                    $timestamp = (int) ($values["{$this->name}_{$key}"] ?? 0);
+                    if ($timestamp > 0) {
+                        $expressions[] = [$symbol, self::url_format_date($timestamp, $key === 'to')];
+                    }
+                }
+                return $expressions ?: null;
+        }
+
+        if ($suffix === false) {
+            return null;
+        }
+
+        return match ($operator) {
+            self::DATE_BEFORE => [['<', "-{$amount}{$suffix}"]],
+            self::DATE_AFTER => [['>', "+{$amount}{$suffix}"]],
+            self::DATE_LAST => [['>', "-{$amount}{$suffix}"]],
+            self::DATE_NEXT => [['<', "+{$amount}{$suffix}"]],
+            self::DATE_CURRENT => [['=', 'this-' . array_search($unit, self::URL_CURRENT_UNITS)]],
+            default => null,
+        };
+    }
+
+    #[\Override]
+    public function from_url_expressions(array $expressions): ?array {
+        [$operator, $value] = $expressions[0];
+
+        if ($value === '') {
+            return parent::from_url_expressions($expressions);
+        }
+
+        if ($value === 'now') {
+            return match ($operator) {
+                '<' => $this->url_values(self::DATE_PAST),
+                '>' => $this->url_values(self::DATE_FUTURE),
+                default => null,
+            };
+        }
+
+        // A literal "+" may have been decoded to a space.
+        if (preg_match('/^([+ -])(\d+)(min|h|d|w|mo|y)$/', $value, $matches)) {
+            $extra = ['value' => (int) $matches[2], 'unit' => self::URL_UNITS[$matches[3]]];
+            $future = $matches[1] !== '-';
+
+            // The sign distinguishes within the period (>-7d last, <+7d next) from beyond it (<-7d before, >+7d after).
+            return match ($operator) {
+                '>' => $this->url_values($future ? self::DATE_AFTER : self::DATE_LAST, $extra),
+                '<' => $this->url_values($future ? self::DATE_NEXT : self::DATE_BEFORE, $extra),
+                default => null,
+            };
+        }
+
+        if ($operator === '=' && preg_match('/^this-(minute|hour|day|week|month|year)$/', $value, $matches)) {
+            return $this->url_values(self::DATE_CURRENT, ['unit' => self::URL_CURRENT_UNITS[$matches[1]]]);
+        }
+
+        // Absolute dates, combined into a range.
+        $range = [];
+        foreach ($expressions as [$op, $datevalue]) {
+            $parsed = self::url_parse_date($datevalue);
+            if ($parsed === null) {
+                return null;
+            }
+            [$timestamp, $dateonly] = $parsed;
+            $endofday = $timestamp + DAYSECS - 1;
+
+            // Dates without a time are inclusive of the whole day for "<=" and "=", and exclusive of it for ">".
+            if ($op === '>=') {
+                $range['from'] = $timestamp;
+            } else if ($op === '>') {
+                $range['from'] = $dateonly ? $endofday + 1 : $timestamp;
+            } else if ($op === '<=') {
+                $range['to'] = $dateonly ? $endofday : $timestamp;
+            } else if ($op === '<') {
+                $range['to'] = $timestamp;
+            } else if ($op === '=' && $dateonly) {
+                $range['from'] = $timestamp;
+                $range['to'] = $endofday;
+            } else {
+                return null;
+            }
+        }
+
+        return $range ? $this->url_values(self::DATE_RANGE, ['from' => $range['from'] ?? 0, 'to' => $range['to'] ?? 0]) : null;
+    }
+
+    /**
+     * Format a timestamp as a date (or date and time if not at midnight) in the user timezone
+     *
+     * @param int $timestamp
+     * @param bool $endofday Whether the timestamp is an inclusive end bound, so 23:59:59 is the end of a date
+     * @return string
+     */
+    private static function url_format_date(int $timestamp, bool $endofday = false): string {
+        $datetime = di::get(clock::class)->now()->setTimezone(\core_date::get_user_timezone_object())->setTimestamp($timestamp);
+
+        $dateonly = $datetime->format($endofday ? 'H:i:s' : 'H:i') === ($endofday ? '23:59:59' : '00:00');
+        return $dateonly ? $datetime->format('Y-m-d') : $datetime->format('Y-m-d\\TH:i');
+    }
+
+    /**
+     * Parse a date or date and time in the user timezone
+     *
+     * @param string $value
+     * @return array|null [timestamp, whether no time was given]
+     */
+    private static function url_parse_date(string $value): ?array {
+        $timezone = \core_date::get_user_timezone_object();
+        foreach (['!Y-m-d', '!Y-m-d\\TH:i', '!Y-m-d H:i'] as $format) {
+            $datetime = \DateTimeImmutable::createFromFormat($format, $value, $timezone);
+            if ($datetime && $datetime->format(ltrim($format, '!')) === $value) {
+                return [$datetime->getTimestamp(), $format === '!Y-m-d'];
+            }
+        }
+
+        return null;
+    }
 }

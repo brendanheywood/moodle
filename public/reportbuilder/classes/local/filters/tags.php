@@ -205,4 +205,30 @@ class tags extends base {
             "{$this->name}_value" => [1],
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '=' => self::EQUAL_TO,
+            '!=' => self::NOT_EQUAL_TO,
+        ];
+    }
+
+    #[\Override]
+    public function url_empty_operators(): array {
+        return [
+            '=' => self::EMPTY,
+            '!=' => self::NOT_EMPTY,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        return self::url_encode_list((array) ($values["{$this->name}_value"] ?? []));
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        return ['value' => self::url_decode_list($value)];
+    }
 }

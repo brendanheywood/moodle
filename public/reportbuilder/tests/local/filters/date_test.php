@@ -334,4 +334,75 @@ final class date_test extends advanced_testcase {
         $matchingusers = $DB->get_fieldset_select('user', 'username', $select, $params);
         $this->assertContains($user->username, $matchingusers);
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Last' => [['operator' => date::DATE_LAST, 'value' => 7, 'unit' => date::DATE_UNIT_DAY], [['>', '-7d']]],
+            'Next' => [['operator' => date::DATE_NEXT, 'value' => 2, 'unit' => date::DATE_UNIT_WEEK], [['<', '+2w']]],
+            'Before' => [['operator' => date::DATE_BEFORE, 'value' => 3, 'unit' => date::DATE_UNIT_MONTH], [['<', '-3mo']]],
+            'After' => [['operator' => date::DATE_AFTER, 'value' => 1, 'unit' => date::DATE_UNIT_YEAR], [['>', '+1y']]],
+            'Current' => [['operator' => date::DATE_CURRENT, 'unit' => date::DATE_UNIT_WEEK], [['=', 'this-week']]],
+            'Past' => [['operator' => date::DATE_PAST], [['<', 'now']]],
+            'Future' => [['operator' => date::DATE_FUTURE], [['>', 'now']]],
+            'Empty' => [['operator' => date::DATE_EMPTY], [['=', '']]],
+            'Not empty' => [['operator' => date::DATE_NOT_EMPTY], [['!=', '']]],
+            'Range of whole days' => [
+                ['operator' => date::DATE_RANGE, 'from' => 1704067200, 'to' => 1706745599],
+                [['>=', '2024-01-01'], ['<=', '2024-01-31']],
+            ],
+            'Range with times' => [
+                ['operator' => date::DATE_RANGE, 'from' => 1704099600, 'to' => 1706691600],
+                [['>=', '2024-01-01T09:00'], ['<=', '2024-01-31T09:00']],
+            ],
+            'Range from only' => [
+                ['operator' => date::DATE_RANGE, 'from' => 1704067200, 'to' => 0],
+                [['>=', '2024-01-01']],
+            ],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $this->setTimezone('UTC');
+        $instance = date::create(new filter(date::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $this->setTimezone('UTC');
+        $instance = date::create(new filter(date::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        // A single date matches the whole day, and a literal "+" decoded as a space is still a future value.
+        $this->assertEquals(
+            ['testentity:test_operator' => date::DATE_RANGE, 'testentity:test_from' => 1704067200,
+                'testentity:test_to' => 1704153599],
+            $instance->from_url_expressions([['=', '2024-01-01']]),
+        );
+        $this->assertEquals(date::DATE_NEXT, $instance->from_url_expressions([['<', ' 2w']])['testentity:test_operator']);
+        $this->assertNull($instance->from_url_expressions([['=', '-7d']]));
+        $this->assertNull($instance->from_url_expressions([['=', 'notadate']]));
+    }
 }

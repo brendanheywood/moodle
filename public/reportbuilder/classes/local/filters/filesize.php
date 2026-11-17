@@ -153,4 +153,30 @@ class filesize extends base {
             "{$this->name}_unit" => self::SIZE_UNIT_KILOBYTE,
         ];
     }
+
+    /** @var int[] Unit suffixes used in URLs, in bytes */
+    private const URL_UNITS = ['gb' => self::SIZE_UNIT_GIGABYTE, 'mb' => self::SIZE_UNIT_MEGABYTE,
+        'kb' => self::SIZE_UNIT_KILOBYTE, 'b' => self::SIZE_UNIT_BYTE];
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '<' => self::LESS_THAN,
+            '>' => self::GREATER_THAN,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        $bytes = unformat_float($values["{$this->name}_value1"] ?? 0) * (int) ($values["{$this->name}_unit"] ?? 1);
+
+        return strtoupper(self::url_encode_units($bytes, self::URL_UNITS));
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        $parsed = self::url_decode_units($value, self::URL_UNITS);
+
+        return $parsed !== null ? ['value1' => $parsed[0], 'unit' => $parsed[1]] : null;
+    }
 }

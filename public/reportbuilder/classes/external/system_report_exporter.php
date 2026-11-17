@@ -23,6 +23,7 @@ use core_table\local\filter\integer_filter;
 use core_table\local\filter\string_filter;
 use core_reportbuilder\system_report;
 use core_reportbuilder\form\filter;
+use core_reportbuilder\local\helpers\filter_url;
 use core_reportbuilder\local\models\report;
 use core_reportbuilder\table\system_report_table;
 use core_reportbuilder\table\system_report_table_filterset;
@@ -109,9 +110,14 @@ class system_report_exporter extends persistent_exporter {
         $filterset->add_filter(new integer_filter('reportid', null, [$reportid]));
         $filterset->add_filter(new string_filter('parameters', null, [$parameters]));
 
+        // Apply any filters present in the page URL, before the table builds its SQL from them.
+        filter_url::apply_request($source);
+
         $params = (array) json_decode($parameters, true);
         $table = system_report_table::create($reportid, $params);
         $table->set_filterset($filterset);
+
+        filter_url::apply_request_to_table($source, $table);
 
         // Export global report action.
         $optionalvalues = [];
@@ -138,6 +144,7 @@ class system_report_exporter extends persistent_exporter {
         $attributes = array_map(static function($key, $value): array {
             return ['name' => $key, 'value' => $value];
         }, array_keys($sourceattributes), $sourceattributes);
+        $attributes = array_merge($attributes, filter_url::get_attributes($source));
 
         return [
             'table' => $output->render($table),

@@ -53,6 +53,9 @@ final class filter {
     /** @var mixed $options */
     private $options;
 
+    /** @var array $urlvalues Map of option value => URL friendly alias */
+    private $urlvalues = [];
+
     /** @var array $limitoperators */
     private $limitoperators = [];
 
@@ -302,6 +305,26 @@ final class filter {
             $this->options = ($callable)();
         }
         return $this->options;
+    }
+
+    /**
+     * Set URL friendly aliases for option values, used when filters are expressed as clean URL params
+     *
+     * @param array $urlvalues Map of option value => alias, e.g. [1 => 'adhoc', 2 => 'scheduled']
+     * @return self
+     */
+    public function set_url_values(array $urlvalues): self {
+        $this->urlvalues = $urlvalues;
+        return $this;
+    }
+
+    /**
+     * Get URL friendly aliases for option values
+     *
+     * @return array
+     */
+    public function get_url_values(): array {
+        return $this->urlvalues;
     }
 
     /**

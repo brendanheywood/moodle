@@ -176,4 +176,48 @@ final class tags_test extends advanced_testcase {
         $reports = $DB->get_fieldset_sql($sql, $params);
         $this->assertEqualsCanonicalizing($expectedreportnames, $reports);
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Empty' => [['operator' => tags::EMPTY], [['=', '']]],
+            'Not empty' => [['operator' => tags::NOT_EMPTY], [['!=', '']]],
+            'Equal to' => [['operator' => tags::EQUAL_TO, 'value' => ['1', '2']], [['=', '1,2']]],
+            'Not equal to' => [['operator' => tags::NOT_EQUAL_TO, 'value' => ['1']], [['!=', '1']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = tags::create(new filter(tags::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = tags::create(new filter(tags::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        $this->assertNull($instance->from_url_expressions([['<', '1']]));
+    }
 }

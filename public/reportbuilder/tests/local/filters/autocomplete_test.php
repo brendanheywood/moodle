@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace core_reportbuilder\local\filters;
 
 use advanced_testcase;
+use core\lang_string;
 use core_reportbuilder\local\report\filter;
 
 /**
@@ -91,5 +92,47 @@ final class autocomplete_test extends advanced_testcase {
         $fullnames = $DB->get_fieldset_select('course', 'fullname', $select, $params);
         $this->assertEqualsCanonicalizing($expected, $fullnames);
 
+    }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Selected' => [['values' => ['1', '2']], [['=', '1,2']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = autocomplete::create(new filter(autocomplete::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = autocomplete::create(new filter(autocomplete::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        $this->assertNull($instance->from_url_expressions([['=', '']]));
+        $this->assertNull($instance->to_url_expressions([]));
     }
 }

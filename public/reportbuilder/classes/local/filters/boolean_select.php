@@ -112,4 +112,26 @@ class boolean_select extends base {
             "{$this->name}_operator" => self::CHECKED,
         ];
     }
+
+    #[\Override]
+    public function to_url_expressions(array $values): ?array {
+        return match ((int) ($values["{$this->name}_operator"] ?? self::ANY_VALUE)) {
+            self::CHECKED => [['=', '1']],
+            self::NOT_CHECKED => [['=', '0']],
+            default => null,
+        };
+    }
+
+    #[\Override]
+    public function from_url_expressions(array $expressions): ?array {
+        if (count($expressions) !== 1 || $expressions[0][0] !== '=') {
+            return null;
+        }
+
+        return match ($expressions[0][1]) {
+            '1' => $this->url_values(self::CHECKED),
+            '0' => $this->url_values(self::NOT_CHECKED),
+            default => null,
+        };
+    }
 }

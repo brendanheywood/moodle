@@ -24,6 +24,7 @@
 import Notification from 'core/notification';
 import * as reportEvents from 'core_reportbuilder/local/events';
 import * as reportSelectors from 'core_reportbuilder/local/selectors';
+import {init as initUrlState} from 'core_reportbuilder/local/urlstate';
 import {setPageNumber, refreshTableContent} from 'core_table/dynamic';
 import * as tableSelectors from 'core_table/local/dynamic/selectors';
 
@@ -47,6 +48,8 @@ export const init = () => {
         // We already added the event listeners (can be called multiple times by mustache template).
         return;
     }
+
+    initUrlState();
 
     // Listen for the table reload event.
     document.addEventListener(reportEvents.tableReload, async(event) => {

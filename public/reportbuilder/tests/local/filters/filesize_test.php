@@ -109,4 +109,47 @@ final class filesize_test extends advanced_testcase {
             $this->assertNotContains((string) $file->get_id(), $fileids);
         }
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Greater than' => [['operator' => filesize::GREATER_THAN, 'value1' => '10', 'unit' => 1048576], [['>', '10MB']]],
+            'Less than' => [['operator' => filesize::LESS_THAN, 'value1' => '1', 'unit' => 1024], [['<', '1KB']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = filesize::create(new filter(filesize::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = filesize::create(new filter(filesize::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        $this->assertNull($instance->from_url_expressions([['>', '10XB']]));
+        $this->assertNull($instance->to_url_expressions([]));
+    }
 }

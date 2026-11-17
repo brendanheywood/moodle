@@ -143,4 +143,23 @@ class category extends base {
             "{$this->name}_value" => 1,
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '=' => self::EQUAL_TO,
+            '!=' => self::NOT_EQUAL_TO,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        // Including subcategories has no friendly form.
+        return empty($values["{$this->name}_subcategories"]) ? (string) (int) ($values["{$this->name}_value"] ?? 0) : null;
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        return is_numeric($value) ? ['value' => (int) $value, 'subcategories' => 0] : null;
+    }
 }

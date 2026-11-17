@@ -77,4 +77,14 @@ class course_selector extends base {
             "{$this->name}_values" => [1],
         ];
     }
+
+    #[\Override]
+    public function to_url_expressions(array $values): ?array {
+        return $this->to_url_list_expressions("{$this->name}_values", $values);
+    }
+
+    #[\Override]
+    public function from_url_expressions(array $expressions): ?array {
+        return $this->from_url_list_expressions("{$this->name}_values", $expressions);
+    }
 }

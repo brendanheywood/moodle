@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace core_reportbuilder\form;
 
 use context;
+use core_reportbuilder\local\helpers\filter_url;
 use core_reportbuilder\local\report\base;
 use core_reportbuilder\permission;
 use moodle_url;
@@ -74,7 +75,7 @@ class filter extends dynamic_form {
     /**
      * Process the form submission
      *
-     * @return int Number of applied filter instances
+     * @return array Number of applied filter instances ('count') and their URL query string representation ('query')
      */
     public function process_dynamic_submission() {
         $values = $this->get_data();
@@ -83,7 +84,10 @@ class filter extends dynamic_form {
         unset($values->reportid, $values->parameters);
         $this->get_report()->set_filter_values((array) $values);
 
-        return $this->get_report()->get_applied_filter_count();
+        return [
+            'count' => $this->get_report()->get_applied_filter_count(),
+            'query' => filter_url::to_query($this->get_report()),
+        ];
     }
 
     /**

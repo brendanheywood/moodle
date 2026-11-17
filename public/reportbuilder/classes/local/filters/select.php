@@ -180,4 +180,24 @@ class select extends base {
             "{$this->name}_value" => 1,
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '=' => self::EQUAL_TO,
+            '!=' => self::NOT_EQUAL_TO,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        $value = (string) ($values["{$this->name}_value"] ?? '');
+        return self::url_encode((string) ($this->filter->get_url_values()[$value] ?? $value));
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        $alias = array_search($value, array_map('strval', $this->filter->get_url_values()), true);
+        return ['value' => $alias !== false ? $alias : $value];
+    }
 }

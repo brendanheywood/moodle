@@ -1,0 +1,24 @@
+issueNumber: MDL-73292
+notes:
+  core_reportbuilder:
+    - message: >-
+        Report filters, sorting and pagination are now reflected in the page URL
+        and can be bookmarked or shared, for example
+        ?fullname~=bob&created>=2024-01-01&sort=-timecreated&page=2. See
+        \core_reportbuilder\local\helpers\filter_url for the supported operators.
+        Filters without a friendly mapping fall back to raw form values. Columns
+        are sorted by their short name (or "entity:name" if ambiguous), and when
+        several different reports are on one page their parameters are prefixed
+        with "r{reportid}.".
+      type: improved
+    - message: >-
+        The custom filter parameters of admin/tasklogs.php ("filter"),
+        cohort/index.php ("search") and report/configlog/index.php ("search")
+        have been removed in favour of the generic report URL filters, for
+        example ?name~=foo and ?setting=bar.
+      type: changed
+    - message: >-
+        The dynamic form \core_reportbuilder\form\filter::process_dynamic_submission()
+        now returns an array containing the applied filter 'count' and the URL
+        'query' representing them, rather than only the count.
+      type: changed

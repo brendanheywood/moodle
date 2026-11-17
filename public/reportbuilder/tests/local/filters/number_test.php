@@ -146,4 +146,53 @@ final class number_test extends advanced_testcase {
         $this->assertEquals('', $select);
         $this->assertEquals([], $params);
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Range' => [['operator' => number::RANGE, 'value1' => '10', 'value2' => '20'], [['>=', '10'], ['<=', '20']]],
+            'Less than' => [['operator' => number::LESS_THAN, 'value1' => '5'], [['<', '5']]],
+            'Greater than' => [['operator' => number::GREATER_THAN, 'value1' => '5'], [['>', '5']]],
+            'Equal to' => [['operator' => number::EQUAL_TO, 'value1' => '5'], [['=', '5']]],
+            'Equal or less than' => [['operator' => number::EQUAL_OR_LESS_THAN, 'value1' => '5'], [['<=', '5']]],
+            'Equal or greater than' => [['operator' => number::EQUAL_OR_GREATER_THAN, 'value1' => '5'], [['>=', '5']]],
+            'Empty' => [['operator' => number::IS_EMPTY], [['=', '']]],
+            'Not empty' => [['operator' => number::IS_NOT_EMPTY], [['!=', '']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = number::create(new filter(number::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = number::create(new filter(number::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        $this->assertNull($instance->from_url_expressions([['>', 'abc']]));
+        $this->assertNull($instance->to_url_expressions([]));
+    }
 }

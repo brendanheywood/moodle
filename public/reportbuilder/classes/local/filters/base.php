@@ -133,4 +133,211 @@ abstract class base {
     public function get_sample_values(): array {
         return [];
     }
+
+    /**
+     * Symbols used in report URLs for the operators of this filter that are followed by a value, mapped to the filter operator
+     *
+     * Symbols should be short, obvious and familiar where possible, such as =, !=, <, <=, >, >=, and ~= (contains), ^=
+     * (starts with) and $= (ends with) borrowed from CSS attribute selectors. They are not required to follow any existing
+     * syntax, a filter with an unusual operator may define its own. Operators should also avoid characters that need URL
+     * encoding (such as &, +, #, % and spaces), so that URLs remain human readable. Symbols must be unique, with exactly one
+     * symbol per operator.
+     *
+     * Filters not listing any operators are written to URLs as raw form values, unless they override
+     * {@see to_url_expressions} and {@see from_url_expressions}
+     *
+     * @return int[] [symbol => operator]
+     */
+    public function url_operators(): array {
+        return [];
+    }
+
+    /**
+     * Symbols used in report URLs for the operators of this filter that don't have a value (e.g. "is empty"), mapped to the
+     * filter operator. These are written with an empty value, like "name=" and "name!="
+     *
+     * @return int[] [symbol => operator]
+     */
+    public function url_empty_operators(): array {
+        return [];
+    }
+
+    /**
+     * Encode the value of the filter for a URL, for operators listed in {@see url_operators}
+     *
+     * @param array $values All filter values of the report
+     * @return string|null Encoded value, or null if the values have no friendly representation
+     */
+    protected function to_url_value(array $values): ?string {
+        return null;
+    }
+
+    /**
+     * Decode a (URL decoded) value for operators listed in {@see url_operators}
+     *
+     * @param string $value
+     * @return array|null Filter values keyed by name suffix (e.g. 'value'), or null if the value is invalid
+     */
+    protected function from_url_value(string $value): ?array {
+        return null;
+    }
+
+    /**
+     * Convert the filter values into URL expressions, for human readable bookmarkable report URLs
+     *
+     * @param array $values All filter values of the report
+     * @return array[]|null List of [symbol, encoded value], or null if the values have no friendly representation
+     */
+    public function to_url_expressions(array $values): ?array {
+        if ($this->url_operators() === [] && $this->url_empty_operators() === []) {
+            debugging(
+                static::class . ' does not implement URL expressions, raw form values will be used in report URLs',
+                DEBUG_DEVELOPER,
+            );
+            return null;
+        }
+
+        $operator = (int) ($values["{$this->name}_operator"] ?? 0);
+
+        $symbol = array_search($operator, $this->url_empty_operators(), true);
+        if ($symbol !== false) {
+            return [[$symbol, '']];
+        }
+
+        $symbol = array_search($operator, $this->url_operators(), true);
+        $value = $symbol !== false ? $this->to_url_value($values) : null;
+
+        return $value !== null ? [[$symbol, $value]] : null;
+    }
+
+    /**
+     * Convert URL expressions (with decoded values) into filter values, the reverse of {@see to_url_expressions}
+     *
+     * @param array[] $expressions List of [symbol, value]
+     * @return array|null Filter values, or null if the expressions are not supported
+     */
+    public function from_url_expressions(array $expressions): ?array {
+        if (count($expressions) !== 1) {
+            return null;
+        }
+        [$symbol, $value] = $expressions[0];
+
+        if ($value === '') {
+            $operator = $this->url_empty_operators()[$symbol] ?? null;
+            $extra = [];
+        } else {
+            $operator = $this->url_operators()[$symbol] ?? null;
+            $extra = $operator !== null ? $this->from_url_value($value) : null;
+        }
+
+        return $operator !== null && $extra !== null ? $this->url_values($operator, $extra) : null;
+    }
+
+    /**
+     * Filter values containing the given operator, namespaced by the filter name
+     *
+     * @param int $operator
+     * @param array $extra Other values, keyed by suffix (e.g. 'value')
+     * @return array
+     */
+    protected function url_values(int $operator, array $extra = []): array {
+        $values = ["{$this->name}_operator" => $operator];
+        foreach ($extra as $suffix => $value) {
+            $values["{$this->name}_{$suffix}"] = $value;
+        }
+
+        return $values;
+    }
+
+    /**
+     * Convert a filter holding a list of values under a single key (and no operator) into URL expressions
+     *
+     * For use by filters that select a list of items, as the implementation of {@see to_url_expressions}
+     *
+     * @param string $key Name of the filter value holding the list
+     * @param array $values All filter values of the report
+     * @return array[]|null
+     */
+    protected function to_url_list_expressions(string $key, array $values): ?array {
+        return !empty($values[$key]) ? [['=', self::url_encode_list((array) $values[$key])]] : null;
+    }
+
+    /**
+     * Convert URL expressions into a filter holding a list of values under a single key, the reverse of
+     * {@see to_url_list_expressions}
+     *
+     * @param string $key Name of the filter value holding the list
+     * @param array[] $expressions
+     * @return array|null
+     */
+    protected function from_url_list_expressions(string $key, array $expressions): ?array {
+        if (count($expressions) !== 1 || $expressions[0][0] !== '=' || $expressions[0][1] === '') {
+            return null;
+        }
+
+        return [$key => self::url_decode_list($expressions[0][1])];
+    }
+
+    /**
+     * Encode a single value for a URL, using "+" for spaces as it reads better than "%20"
+     *
+     * @param string $value
+     * @return string
+     */
+    public static function url_encode(string $value): string {
+        return str_replace('%20', '+', rawurlencode($value));
+    }
+
+    /**
+     * Encode a list of items for a URL
+     *
+     * @param array $items
+     * @return string
+     */
+    protected static function url_encode_list(array $items): string {
+        return implode(',', array_map(static fn($item) => self::url_encode((string) $item), $items));
+    }
+
+    /**
+     * Decode a comma separated list from a URL
+     *
+     * @param string $value
+     * @return string[]
+     */
+    protected static function url_decode_list(string $value): array {
+        return array_values(array_filter(explode(',', $value), static fn($item) => $item !== ''));
+    }
+
+    /**
+     * Format a total as value and unit suffix, using the largest unit that divides it evenly
+     *
+     * @param float|int $total
+     * @param int[] $units Suffixes mapped to size, largest first (the last is the fallback)
+     * @return string
+     */
+    protected static function url_encode_units(float|int $total, array $units): string {
+        foreach ($units as $suffix => $size) {
+            if ($total > 0 && fmod((float) $total, (float) $size) == 0) {
+                return ((string) ($total / $size)) . $suffix;
+            }
+        }
+
+        return $total . array_key_last($units);
+    }
+
+    /**
+     * Parse a value and unit suffix, as produced by {@see url_encode_units}
+     *
+     * @param string $value
+     * @param int[] $units Suffixes mapped to size
+     * @return array|null [number, size of the unit]
+     */
+    protected static function url_decode_units(string $value, array $units): ?array {
+        if (!preg_match('/^(\d+(?:\.\d+)?)\s*([a-z]*)$/i', $value, $matches)) {
+            return null;
+        }
+        $size = $units[strtolower($matches[2]) ?: array_key_last($units)] ?? null;
+
+        return $size === null ? null : [$matches[1], $size];
+    }
 }

@@ -97,9 +97,16 @@ final class system_report_exporter_test extends advanced_testcase {
             $this->assertEmpty($data->filtersform);
         }
 
+        $attributes = array_slice($data->attributes, 0, 2);
         $this->assertEquals([
             ['name' => 'data-foo', 'value' => 'bar'],
             ['name' => 'data-another', 'value' => '1']
-        ], $data->attributes);
+        ], $attributes);
+
+        // Attributes used to keep the page URL in sync with filters.
+        $this->assertEquals(
+            ['data-report-url-keys', 'data-report-url-query', 'data-report-url-sort'],
+            array_slice(array_column($data->attributes, 'name'), 2),
+        );
     }
 }

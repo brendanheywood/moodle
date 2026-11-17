@@ -148,4 +148,51 @@ final class category_test extends advanced_testcase {
         $categories = $DB->get_fieldset_select('course_categories', 'id', $select, $params);
         $this->assertEqualsCanonicalizing([$category1->id, $category2->id], $categories);
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Equal' => [['operator' => category::EQUAL_TO, 'value' => 5, 'subcategories' => 0], [['=', '5']]],
+            'Not equal' => [['operator' => category::NOT_EQUAL_TO, 'value' => 5, 'subcategories' => 0], [['!=', '5']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = category::create(new filter(category::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = category::create(new filter(category::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        // Including subcategories has no friendly form.
+        $this->assertNull($instance->to_url_expressions([
+            'testentity:test_operator' => category::EQUAL_TO,
+            'testentity:test_value' => 5,
+            'testentity:test_subcategories' => 1,
+        ]));
+    }
 }

@@ -210,4 +210,34 @@ class text extends base {
             "{$this->name}_value" => 'test',
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '=' => self::IS_EQUAL_TO,
+            '!=' => self::IS_NOT_EQUAL_TO,
+            '~=' => self::CONTAINS,
+            '!~=' => self::DOES_NOT_CONTAIN,
+            '^=' => self::STARTS_WITH,
+            '$=' => self::ENDS_WITH,
+        ];
+    }
+
+    #[\Override]
+    public function url_empty_operators(): array {
+        return [
+            '=' => self::IS_EMPTY,
+            '!=' => self::IS_NOT_EMPTY,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        return self::url_encode(trim((string) ($values["{$this->name}_value"] ?? '')));
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        return ['value' => $value];
+    }
 }

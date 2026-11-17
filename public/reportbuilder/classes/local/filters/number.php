@@ -219,4 +219,57 @@ class number extends base {
             "{$this->name}_value1" => 1,
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '<' => self::LESS_THAN,
+            '>' => self::GREATER_THAN,
+            '=' => self::EQUAL_TO,
+            '<=' => self::EQUAL_OR_LESS_THAN,
+            '>=' => self::EQUAL_OR_GREATER_THAN,
+        ];
+    }
+
+    #[\Override]
+    public function url_empty_operators(): array {
+        return [
+            '=' => self::IS_EMPTY,
+            '!=' => self::IS_NOT_EMPTY,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        return isset($values["{$this->name}_value1"]) ? (string) unformat_float($values["{$this->name}_value1"]) : '';
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        return is_numeric($value) ? ['value1' => $value] : null;
+    }
+
+    #[\Override]
+    public function to_url_expressions(array $values): ?array {
+        if ((int) ($values["{$this->name}_operator"] ?? 0) !== self::RANGE) {
+            return parent::to_url_expressions($values);
+        }
+
+        $value1 = (string) unformat_float($values["{$this->name}_value1"] ?? 0);
+        $value2 = (string) unformat_float($values["{$this->name}_value2"] ?? 0);
+
+        return [['>=', $value1], ['<=', $value2]];
+    }
+
+    #[\Override]
+    public function from_url_expressions(array $expressions): ?array {
+        // A range is a lower and an upper bound.
+        $bounds = array_column($expressions, 1, 0);
+        if (count($expressions) === 2 && isset($bounds['>='], $bounds['<=']) && is_numeric($bounds['>=']) &&
+                is_numeric($bounds['<='])) {
+            return $this->url_values(self::RANGE, ['value1' => $bounds['>='], 'value2' => $bounds['<=']]);
+        }
+
+        return parent::from_url_expressions($expressions);
+    }
 }

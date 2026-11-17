@@ -147,4 +147,29 @@ class duration extends base {
             "{$this->name}_unit" => MINSECS,
         ];
     }
+
+    /** @var int[] Unit suffixes used in URLs, in seconds */
+    private const URL_UNITS = ['w' => WEEKSECS, 'd' => DAYSECS, 'h' => HOURSECS, 'min' => MINSECS, 's' => 1];
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '<=' => self::DURATION_MAXIMUM,
+            '>=' => self::DURATION_MINIMUM,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        $seconds = unformat_float($values["{$this->name}_value"] ?? 0) * (int) ($values["{$this->name}_unit"] ?? 1);
+
+        return self::url_encode_units($seconds, self::URL_UNITS);
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        $parsed = self::url_decode_units($value, self::URL_UNITS);
+
+        return $parsed !== null ? ['value' => $parsed[0], 'unit' => $parsed[1]] : null;
+    }
 }

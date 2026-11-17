@@ -99,4 +99,64 @@ final class select_test extends advanced_testcase {
             $this->assertNotContains($course1->fullname, $fullnames);
         }
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Equal to' => [['operator' => select::EQUAL_TO, 'value' => '3'], [['=', '3']]],
+            'Not equal to' => [['operator' => select::NOT_EQUAL_TO, 'value' => 'a b'], [['!=', 'a+b']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = select::create(new filter(select::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], urldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = select::create(new filter(select::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        $this->assertNull($instance->to_url_expressions(['testentity:test_operator' => select::ANY_VALUE]));
+        $this->assertNull($instance->from_url_expressions([['=', '']]));
+    }
+
+    /**
+     * Test URL aliases for option values
+     */
+    public function test_url_expressions_aliases(): void {
+        $filter = (new filter(select::class, 'test', new lang_string('course'), 'testentity', 'f'))
+            ->set_url_values([1 => 'adhoc', 2 => 'scheduled']);
+        $instance = select::create($filter);
+        $values = ['testentity:test_operator' => select::EQUAL_TO, 'testentity:test_value' => 2];
+
+        $this->assertEquals([['=', 'scheduled']], $instance->to_url_expressions($values));
+        $this->assertEquals($values, $instance->from_url_expressions([['=', 'scheduled']]));
+        $this->assertEquals(
+            ['testentity:test_operator' => select::EQUAL_TO, 'testentity:test_value' => '7'],
+            $instance->from_url_expressions([['=', '7']]),
+        );
+    }
 }

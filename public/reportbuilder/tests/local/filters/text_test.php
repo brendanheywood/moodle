@@ -128,4 +128,55 @@ final class text_test extends advanced_testcase {
             $this->assertNotContains($course->fullname, $fullnames);
         }
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Equals' => [['operator' => text::IS_EQUAL_TO, 'value' => 'bob'], [['=', 'bob']]],
+            'Not equals' => [['operator' => text::IS_NOT_EQUAL_TO, 'value' => 'bob'], [['!=', 'bob']]],
+            'Contains' => [['operator' => text::CONTAINS, 'value' => 'b o&b'], [['~=', 'b+o%26b']]],
+            'Does not contain' => [['operator' => text::DOES_NOT_CONTAIN, 'value' => 'bob'], [['!~=', 'bob']]],
+            'Starts with' => [['operator' => text::STARTS_WITH, 'value' => 'bob'], [['^=', 'bob']]],
+            'Ends with' => [['operator' => text::ENDS_WITH, 'value' => 'bob'], [['$=', 'bob']]],
+            'Empty' => [['operator' => text::IS_EMPTY], [['=', '']]],
+            'Not empty' => [['operator' => text::IS_NOT_EMPTY], [['!=', '']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = text::create(new filter(text::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], urldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = text::create(new filter(text::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        // Only the canonical operators are supported.
+        $this->assertNull($instance->from_url_expressions([['*=', 'bob']]));
+        $this->assertNull($instance->from_url_expressions([['<', 'bob']]));
+        $this->assertNull($instance->to_url_expressions([]));
+    }
 }

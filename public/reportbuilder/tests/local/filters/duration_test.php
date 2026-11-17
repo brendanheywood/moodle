@@ -124,4 +124,56 @@ final class duration_test extends advanced_testcase {
             $this->assertFalse($useridfield);
         }
     }
+
+    /**
+     * Data provider for {@see test_url_expressions}
+     *
+     * @return array[]
+     */
+    public static function url_expressions_provider(): array {
+        return [
+            'Maximum' => [['operator' => duration::DURATION_MAXIMUM, 'value' => '2', 'unit' => HOURSECS], [['<=', '2h']]],
+            'Minimum' => [['operator' => duration::DURATION_MINIMUM, 'value' => '30', 'unit' => MINSECS], [['>=', '30min']]],
+        ];
+    }
+
+    /**
+     * Test the filter converts its values to URL expressions and back
+     *
+     * @param array $values Filter values, without the filter name prefix
+     * @param array $expressions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('url_expressions_provider')]
+    public function test_url_expressions(array $values, array $expressions): void {
+        $instance = duration::create(new filter(duration::class, 'test', new lang_string('course'), 'testentity', 'f'));
+        $values = array_combine(
+            array_map(static fn($key) => "testentity:test_{$key}", array_keys($values)),
+            $values,
+        );
+
+        $this->assertEquals($expressions, $instance->to_url_expressions($values));
+
+        // Query string values are decoded before being passed back to the filter.
+        $decoded = array_map(static fn($expression) => [$expression[0], rawurldecode($expression[1])], $expressions);
+        $this->assertEquals($values, $instance->from_url_expressions($decoded));
+    }
+
+    /**
+     * Test values and expressions that have no friendly URL form
+     */
+    public function test_url_expressions_unsupported(): void {
+        $instance = duration::create(new filter(duration::class, 'test', new lang_string('course'), 'testentity', 'f'));
+
+        // Values are normalised to the largest whole unit.
+        $this->assertEquals(
+            [['<=', '2h']],
+            $instance->to_url_expressions([
+                'testentity:test_operator' => duration::DURATION_MAXIMUM,
+                'testentity:test_value' => '120',
+                'testentity:test_unit' => MINSECS,
+            ]),
+        );
+        $this->assertNull($instance->from_url_expressions([['<=', '2parsecs']]));
+        $this->assertNull($instance->to_url_expressions([]));
+    }
 }

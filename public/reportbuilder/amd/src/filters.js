@@ -33,6 +33,7 @@ import DynamicForm from 'core_form/dynamicform';
 import * as reportEvents from 'core_reportbuilder/local/events';
 import * as reportSelectors from 'core_reportbuilder/local/selectors';
 import {resetFilters} from 'core_reportbuilder/local/repository/filters';
+import {setFilterQuery} from 'core_reportbuilder/local/urlstate';
 
 /**
  * Update filter button text to indicate applied filter count
@@ -73,8 +74,9 @@ export const init = reportElementId => {
         event.preventDefault();
 
         // After the form has been submitted, we should trigger report table reload.
+        setFilterQuery(reportElement, event.detail.query);
         dispatchEvent(reportEvents.tableReload, {}, reportElement);
-        setFilterButtonCount(reportElement, event.detail);
+        setFilterButtonCount(reportElement, event.detail.count);
 
         getString('filtersapplied', 'core_reportbuilder')
             .then(addToast)
@@ -98,6 +100,7 @@ export const init = reportElementId => {
             .then((html, js) => {
                 Templates.replaceNodeContents(filterFormContainer, html, js);
 
+                setFilterQuery(reportElement, '');
                 dispatchEvent(reportEvents.tableReload, {}, reportElement);
                 setFilterButtonCount(reportElement, 0);
 

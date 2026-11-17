@@ -24,6 +24,7 @@ use core\external\persistent_exporter;
 use core_reportbuilder\manager;
 use core_reportbuilder\datasource;
 use core_reportbuilder\form\filter as form_filter;
+use core_reportbuilder\local\helpers\filter_url;
 use core_reportbuilder\local\models\report;
 use core_reportbuilder\table\custom_report_table;
 use core_reportbuilder\table\custom_report_table_filterset;
@@ -146,6 +147,11 @@ class custom_report_exporter extends persistent_exporter {
         $filtersform = '';
         $attributes = [];
 
+        if (!$this->editmode) {
+            // Apply any filters present in the page URL, before the table builds its SQL from them.
+            filter_url::apply_request($report);
+        }
+
         if ($this->editmode) {
             $table = custom_report_table::create($this->persistent->get('id'));
             $table->set_filterset(new custom_report_table_filterset());
@@ -156,6 +162,8 @@ class custom_report_exporter extends persistent_exporter {
 
             $table = custom_report_table_view::create($this->persistent->get('id'), $this->download);
             $table->set_filterset($filterset);
+
+            filter_url::apply_request_to_table($report, $table);
 
             // Export global report action.
             if ($reportaction = $report->get_report_action()) {
@@ -177,6 +185,7 @@ class custom_report_exporter extends persistent_exporter {
             $attributes = array_map(static function($key, $value): array {
                 return ['name' => $key, 'value' => $value];
             }, array_keys($reportattributes), $reportattributes);
+            $attributes = array_merge($attributes, filter_url::get_attributes($report));
         }
 
         // If we are editing we need all this information for the template.

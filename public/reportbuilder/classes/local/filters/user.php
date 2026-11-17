@@ -139,4 +139,39 @@ class user extends base {
             "{$this->name}_value" => [1],
         ];
     }
+
+    #[\Override]
+    public function url_operators(): array {
+        return [
+            '=' => self::USER_SELECT,
+        ];
+    }
+
+    #[\Override]
+    protected function to_url_value(array $values): ?string {
+        return self::url_encode_list((array) ($values["{$this->name}_value"] ?? []));
+    }
+
+    #[\Override]
+    protected function from_url_value(string $value): ?array {
+        return ['value' => self::url_decode_list($value)];
+    }
+
+    #[\Override]
+    public function to_url_expressions(array $values): ?array {
+        if ((int) ($values["{$this->name}_operator"] ?? 0) === self::USER_CURRENT) {
+            return [['=', 'me']];
+        }
+
+        return parent::to_url_expressions($values);
+    }
+
+    #[\Override]
+    public function from_url_expressions(array $expressions): ?array {
+        if ($expressions === [['=', 'me']]) {
+            return $this->url_values(self::USER_CURRENT);
+        }
+
+        return parent::from_url_expressions($expressions);
+    }
 }
