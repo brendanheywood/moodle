@@ -82,7 +82,7 @@ class config_log_created extends base {
      */
     public function get_url() {
         return new moodle_url('/report/configlog/index.php', [
-            'search' => $this->other['name'],
+            'setting' => $this->other['name'],
         ]);
     }
 

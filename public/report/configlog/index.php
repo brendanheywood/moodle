@@ -24,28 +24,17 @@
  */
 
 use core_reportbuilder\system_report_factory;
-use core_reportbuilder\local\filters\text;
 use report_configlog\reportbuilder\local\systemreports\config_changes;
 
 require(__DIR__.'/../../config.php');
 require_once($CFG->libdir.'/adminlib.php');
 
-// Allow searching by setting when providing parameter directly.
-$search = optional_param('search', '', PARAM_TEXT);
-
-admin_externalpage_setup('reportconfiglog', '', ['search' => $search], '', ['pagelayout' => 'report']);
+admin_externalpage_setup('reportconfiglog', '', null, '', ['pagelayout' => 'report']);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('configlog', 'report_configlog'));
 
-// Create out report instance, setting initial filtering if required.
 $report = system_report_factory::create(config_changes::class, context_system::instance());
-if (!empty($search)) {
-    $report->set_filter_values([
-        'config_change:setting_operator' => text::IS_EQUAL_TO,
-        'config_change:setting_value' => $search,
-    ]);
-}
 
 echo $report->output();
 
