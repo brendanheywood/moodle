@@ -23,7 +23,6 @@
  */
 
 use core_cohort\reportbuilder\local\systemreports\cohorts;
-use core_reportbuilder\local\filters\text;
 use core_reportbuilder\system_report_factory;
 
 require('../config.php');
@@ -31,7 +30,6 @@ require_once($CFG->dirroot.'/cohort/lib.php');
 require_once($CFG->libdir.'/adminlib.php');
 
 $contextid = optional_param('contextid', 0, PARAM_INT);
-$searchquery  = optional_param('search', '', PARAM_RAW);
 $showall = optional_param('showall', false, PARAM_BOOL);
 
 require_login();
@@ -92,9 +90,6 @@ $params = [];
 if ($contextid) {
     $params['contextid'] = $contextid;
 }
-if ($searchquery) {
-    $params['search'] = $searchquery;
-}
 if ($showall) {
     $params['showall'] = true;
 }
@@ -105,14 +100,6 @@ if ($editcontrols = cohort_edit_controls($context, $baseurl)) {
 }
 
 $report = system_report_factory::create(cohorts::class, $context, '', '', 0, ['showall' => $showall]);
-
-// Check if it needs to search by name.
-if (!empty($searchquery)) {
-    $report->set_filter_values([
-        'cohort:name_operator' => text::CONTAINS,
-        'cohort:name_value' => $searchquery,
-    ]);
-}
 
 // Show the report.
 echo $report->output();

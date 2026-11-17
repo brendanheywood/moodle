@@ -645,9 +645,6 @@ function cohort_edit_controls(context $context, moodle_url $currenturl) {
     $tabs = array();
     $currenttab = 'view';
     $viewurl = new moodle_url('/cohort/index.php', array('contextid' => $context->id));
-    if (($searchquery = $currenturl->get_param('search'))) {
-        $viewurl->param('search', $searchquery);
-    }
     if ($context->contextlevel == CONTEXT_SYSTEM) {
         $tabs[] = new tabobject('view', new moodle_url($viewurl, array('showall' => 0)), get_string('systemcohorts', 'cohort'));
         $tabs[] = new tabobject('viewall', new moodle_url($viewurl, array('showall' => 1)), get_string('allcohorts', 'cohort'));
