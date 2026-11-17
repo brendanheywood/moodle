@@ -41,7 +41,7 @@ class failed_task_callbacks {
 
         $admins = get_admins();
         foreach ($admins as $admin) {
-            $tasklogslink = new url('/admin/tasklogs.php', ['filter' => get_class($task)]);
+            $tasklogslink = new url('/admin/tasklogs.php', ['name' => get_class($task)]);
 
             force_current_language($admin->lang);
             $a = new stdClass();

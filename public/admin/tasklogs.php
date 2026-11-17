@@ -32,11 +32,9 @@ use core_reportbuilder\system_report_factory;
 
 $logid = optional_param('logid', null, PARAM_INT);
 $download = optional_param('download', false, PARAM_BOOL);
-$filter = optional_param('filter', null, PARAM_TEXT);
 
 $PAGE->set_url(new \moodle_url('/admin/tasklogs.php', array_filter([
     'logid' => $logid,
-    'filter' => $filter,
 ])));
 $PAGE->set_context(context_system::instance());
 $PAGE->set_pagelayout('admin');
@@ -94,12 +92,6 @@ if (null !== $logid) {
 
 echo $OUTPUT->header();
 $report = system_report_factory::create(task_logs::class, context_system::instance());
-
-if (!empty($filter)) {
-    $report->set_filter_values([
-        'task_log:name_values' => trim($filter, '\\'),
-    ]);
-}
 
 echo $report->output();
 echo $OUTPUT->footer();

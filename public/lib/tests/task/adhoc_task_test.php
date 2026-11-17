@@ -1105,7 +1105,7 @@ final class adhoc_task_test extends \advanced_testcase {
         $this->assertEquals('2', $messages[0]->useridto);
         $this->assertEquals('Task logs', $messages[0]->contexturlname);
         $this->assertEquals(
-            (new url('/admin/tasklogs.php', ['filter' => get_class($task)]))->out(false),
+            (new url('/admin/tasklogs.php', ['name' => get_class($task)]))->out(false),
             $messages[0]->contexturl,
         );
 

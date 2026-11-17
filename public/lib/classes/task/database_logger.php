@@ -105,7 +105,7 @@ class database_logger implements task_logger {
         global $CFG;
 
         return new \moodle_url("/{$CFG->admin}/tasklogs.php", [
-                'filter' => $classname,
+                'name' => ltrim($classname, '\\'),
             ]);
     }
 
