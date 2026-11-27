@@ -1,0 +1,9 @@
+issueNumber: MDL-90751
+notes:
+  tool_task:
+    - message: >-
+        The cron running check no longer warns when cron is overdue or had a
+        long interval only because of a recent period of maintenance mode.
+        Cron is given one expected cycle plus a minute after maintenance mode
+        was turned off to start again.
+      type: improved

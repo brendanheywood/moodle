@@ -49,6 +49,45 @@ class cronrunning extends check {
     }
 
     /**
+     * Check if the site is currently in maintenance mode, during which cron does not run.
+     *
+     * @return bool
+     */
+    public static function in_maintenance_mode(): bool {
+        global $CFG;
+
+        return !empty($CFG->maintenance_enabled) || file_exists("$CFG->dataroot/climaintenance.html");
+    }
+
+    /**
+     * Get the time the most recent maintenance mode ended, as cron does not run while in maintenance mode.
+     *
+     * @return int Timestamp maintenance mode was last turned off, or 0 if it is not recorded.
+     */
+    public static function get_last_outage_time(): int {
+        global $DB;
+
+        return (int) $DB->get_field_sql(
+            "SELECT MAX(timemodified)
+               FROM {config_log}
+              WHERE plugin IS NULL AND name = :name AND " . $DB->sql_compare_text('value') . " = :value",
+            ['name' => 'maintenance_enabled', 'value' => '0'],
+        );
+    }
+
+    /**
+     * Check if maintenance mode ended between the last two cron starts, which explains a long interval.
+     *
+     * @param int $lastcron Time of the last cron start.
+     * @param int $interval Seconds between the last two cron starts.
+     * @return bool
+     */
+    private function outage_within_interval(int $lastcron, int $interval): bool {
+        $lastoutage = self::get_last_outage_time();
+        return $lastoutage > 0 && ($lastoutage >= $lastcron - $interval) && ($lastoutage <= $lastcron);
+    }
+
+    /**
      * Return result
      * @return result
      */
@@ -72,6 +111,14 @@ class cronrunning extends check {
         $details = get_string('lastcronstart', 'tool_task', $formatdelta);
 
         if ($delta > $expectedfrequency + MINSECS) {
+            // Give cron the expected cycle, plus the usual margin, to start again after maintenance mode before alerting.
+            $graceperiod = $expectedfrequency + MINSECS;
+            $lastoutage = self::get_last_outage_time();
+            if (!self::in_maintenance_mode() && $lastoutage && $lastcron < $lastoutage && time() - $lastoutage <= $graceperiod) {
+                $summary = get_string('cronrecentoutage', 'tool_task', format_time($graceperiod));
+                return new cronrunning_result(result::INFO, $summary, $details, $lastoutage);
+            }
+
             $status = result::WARNING;
 
             if ($delta > DAYSECS) {
@@ -103,23 +150,23 @@ class cronrunning extends check {
                     'expected' => $formatexpected,
                 ]);
             }
-            return new result($status, $summary, $details);
+            return new cronrunning_result($status, $summary, $details);
         }
 
         // Add MINSECS to avoid spurious warning if cron is only a few seconds overdue.
-        if ($lastcroninterval > $expectedfrequency + MINSECS) {
+        if ($lastcroninterval > $expectedfrequency + MINSECS && !$this->outage_within_interval($lastcron, $lastcroninterval)) {
             $status = result::WARNING;
             $summary = get_string('croninfrequent', 'admin', [
                 'actual'   => $formatinterval,
                 'expected' => $formatexpected,
             ]);
-            return new result($status, $summary, $details);
+            return new cronrunning_result($status, $summary, $details);
         }
 
         $status = result::OK;
         $summary = get_string('cronok', 'tool_task');
 
-        return new result($status, $summary, $details);
+        return new cronrunning_result($status, $summary, $details);
     }
 }
 
