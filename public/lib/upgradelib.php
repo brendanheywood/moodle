@@ -175,9 +175,30 @@ class core_upgrade_time {
     protected static $isrecording = false;
     /** @var bool Flag indicates whether this is an installation (=no savepoints) */
     protected static $installation = false;
+    /** @var float|null Time at which the whole upgrade run started. */
+    protected static $upgradestart = null;
 
     /** @var float For details, only show if they take longer than a second. */
     const THRESHOLD = 1.0;
+
+    /**
+     * Records the time at which the whole upgrade run started.
+     *
+     * @return float Start time of the upgrade run.
+     */
+    public static function record_upgrade_start(): float {
+        self::$upgradestart = microtime(true);
+        return self::$upgradestart;
+    }
+
+    /**
+     * Returns the time at which the whole upgrade run started, or the current time if it hasn't been recorded.
+     *
+     * @return float
+     */
+    public static function get_upgrade_start(): float {
+        return self::$upgradestart ?? microtime(true);
+    }
 
     /**
      * Records current time at the start of the current upgrade item, e.g. plugin.
@@ -1607,6 +1628,11 @@ function upgrade_started($preinstall=false) {
             set_config('upgraderunning', time() + 300);
         }
         $started = true;
+
+        $starttime = core_upgrade_time::record_upgrade_start();
+        if (!during_initial_install()) {
+            \core\di::get(\core\hook\manager::class)->dispatch(new \core\hook\before_upgrade_start($starttime));
+        }
     }
 }
 
@@ -1953,6 +1979,18 @@ function upgrade_core($version, $verbose) {
         // Engine errors in PHP7 throw exceptions of type Throwable (this "catch" will be ignored in PHP5).
         upgrade_handle_exception($ex);
     }
+}
+
+/**
+ * Signals that the whole upgrade run has finished, including any steps run by the caller after upgrade_noncore().
+ *
+ * Dispatches the after_upgrade_complete hook.
+ */
+function upgrade_complete(): void {
+    $starttime = core_upgrade_time::get_upgrade_start();
+    \core\di::get(\core\hook\manager::class)->dispatch(
+        new \core\hook\after_upgrade_complete($starttime, microtime(true) - $starttime)
+    );
 }
 
 /**

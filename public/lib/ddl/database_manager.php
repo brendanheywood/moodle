@@ -326,6 +326,8 @@ class database_manager {
             throw new ddl_table_missing_exception($xmldb_table->getName());
         }
 
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_DROP_TABLE, $xmldb_table);
+
         if (!$sqlarr = $this->generator->getDropTableSQL($xmldb_table)) {
             throw new ddl_exception('ddlunknownerror', null, 'table drop sql not generated');
         }
@@ -419,9 +421,10 @@ class database_manager {
         }
 
         $tablenames = array();
-        foreach ($xmldb_structure as $xmldb_table) {
+        foreach ($xmldb_structure->getTables() as $xmldb_table) {
             if ($xmldb_table instanceof xmldb_table) {
                 $tablenames[] = $xmldb_table->getName();
+                $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_CREATE_TABLE, $xmldb_table);
             }
         }
         $this->execute_sql_arr($sqlarr, $tablenames);
@@ -435,6 +438,8 @@ class database_manager {
      * @return void
      */
     public function create_table(xmldb_table $xmldb_table) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_CREATE_TABLE, $xmldb_table);
+
         // Check table doesn't exist
         if ($this->table_exists($xmldb_table)) {
             throw new ddl_exception('ddltablealreadyexists', $xmldb_table->getName());
@@ -514,6 +519,9 @@ class database_manager {
             throw new ddl_exception('ddltablealreadyexists', $check->getName(), 'can not rename table');
         }
 
+        $this->dispatch_before_schema_change(
+            \core\hook\before_schema_change::OPERATION_RENAME_TABLE, $xmldb_table, null, $newname);
+
         if (!$sqlarr = $this->generator->getRenameTableSQL($xmldb_table, $newname)) {
             throw new ddl_exception('ddlunknownerror', null, 'table rename sql not generated');
         }
@@ -529,6 +537,8 @@ class database_manager {
      * @return void
      */
     public function add_field(xmldb_table $xmldb_table, xmldb_field $xmldb_field) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_ADD_FIELD, $xmldb_table, $xmldb_field);
+
          // Check the field doesn't exist
         if ($this->field_exists($xmldb_table, $xmldb_field)) {
             throw new ddl_exception('ddlfieldalreadyexists', $xmldb_field->getName());
@@ -562,6 +572,8 @@ class database_manager {
         if (!$this->field_exists($xmldb_table, $xmldb_field)) {
             throw new ddl_field_missing_exception($xmldb_field->getName(), $xmldb_table->getName());
         }
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_DROP_FIELD, $xmldb_table, $xmldb_field);
+
         // Check for dependencies in the DB before performing any action
         $this->check_field_dependencies($xmldb_table, $xmldb_field);
 
@@ -587,6 +599,8 @@ class database_manager {
         if (!$this->field_exists($xmldb_table, $xmldb_field)) {
             throw new ddl_field_missing_exception($xmldb_field->getName(), $xmldb_table->getName());
         }
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_CHANGE_FIELD, $xmldb_table, $xmldb_field);
+
         // Check for dependencies in the DB before performing any action
         $this->check_field_dependencies($xmldb_table, $xmldb_field);
 
@@ -650,6 +664,8 @@ class database_manager {
         if (!$this->field_exists($xmldb_table, $xmldb_field)) {
             throw new ddl_field_missing_exception($xmldb_field->getName(), $xmldb_table->getName());
         }
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_CHANGE_FIELD, $xmldb_table, $xmldb_field);
+
         // Check for dependencies in the DB before performing any action
         $this->check_field_dependencies($xmldb_table, $xmldb_field);
 
@@ -697,11 +713,49 @@ class database_manager {
                       ' cannot be renamed. Rename skipped');
         }
 
+        $this->dispatch_before_schema_change(
+            \core\hook\before_schema_change::OPERATION_RENAME_FIELD, $xmldb_table, $xmldb_field, $newname);
+
         if (!$sqlarr = $this->generator->getRenameFieldSQL($xmldb_table, $xmldb_field, $newname)) {
             return; //Empty array = nothing to do = no error
         }
 
         $this->execute_sql_arr($sqlarr, array($xmldb_table->getName()));
+    }
+
+    /**
+     * Dispatch the before_schema_change hook for a table, field, key or index about to be created, added, changed or removed.
+     *
+     * Dispatched before any database dependency checks, except during the initial site install.
+     *
+     * @param string $operation One of the \core\hook\before_schema_change::OPERATION_* constants.
+     * @param xmldb_table $xmldb_table
+     * @param xmldb_field|null $xmldb_field
+     * @param string|null $newname New name for rename operations.
+     * @param string|null $key Key name, for key operations.
+     * @param string|null $index Index name, for index operations.
+     */
+    private function dispatch_before_schema_change(
+        string $operation,
+        xmldb_table $xmldb_table,
+        ?xmldb_field $xmldb_field = null,
+        ?string $newname = null,
+        ?string $key = null,
+        ?string $index = null,
+    ): void {
+        if (during_initial_install()) {
+            return;
+        }
+
+        \core\di::get(\core\hook\manager::class)->dispatch(new \core\hook\before_schema_change(
+            operation: $operation,
+            table: $xmldb_table->getName(),
+            field: $xmldb_field?->getName(),
+            fielddefinition: $xmldb_field,
+            newname: $newname,
+            key: $key,
+            index: $index,
+        ));
     }
 
     /**
@@ -746,6 +800,8 @@ class database_manager {
      * @return void
      */
     public function add_key(xmldb_table $xmldb_table, xmldb_key $xmldb_key) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_ADD_KEY, $xmldb_table, key: $xmldb_key->getName());
+
 
         if ($xmldb_key->getType() == XMLDB_KEY_PRIMARY) { // Prevent PRIMARY to be added (only in create table, being serious  :-P)
             throw new ddl_exception('ddlunknownerror', null, 'Primary Keys can be added at table create time only');
@@ -766,6 +822,8 @@ class database_manager {
      * @return void
      */
     public function drop_key(xmldb_table $xmldb_table, xmldb_key $xmldb_key) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_DROP_KEY, $xmldb_table, key: $xmldb_key->getName());
+
         if ($xmldb_key->getType() == XMLDB_KEY_PRIMARY) { // Prevent PRIMARY to be dropped (only in drop table, being serious  :-P)
             throw new ddl_exception('ddlunknownerror', null, 'Primary Keys can be deleted at table drop time only');
         }
@@ -788,6 +846,7 @@ class database_manager {
      */
     public function rename_key(xmldb_table $xmldb_table, xmldb_key $xmldb_key, $newname) {
         debugging('rename_key() is one experimental feature. You must not use it in production!', DEBUG_DEVELOPER);
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_RENAME_KEY, $xmldb_table, newname: $newname, key: $xmldb_key->getName());
 
         // Check newname isn't empty
         if (!$newname) {
@@ -810,6 +869,8 @@ class database_manager {
      * @return void
      */
     public function add_index($xmldb_table, $xmldb_intex) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_ADD_INDEX, $xmldb_table, index: $xmldb_intex->getName());
+
         if (!$this->table_exists($xmldb_table)) {
             throw new ddl_table_missing_exception($xmldb_table->getName());
         }
@@ -850,6 +911,8 @@ class database_manager {
      * @return void
      */
     public function drop_index($xmldb_table, $xmldb_intex) {
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_DROP_INDEX, $xmldb_table, index: $xmldb_intex->getName());
+
         if (!$this->table_exists($xmldb_table)) {
             throw new ddl_table_missing_exception($xmldb_table->getName());
         }
@@ -880,6 +943,7 @@ class database_manager {
      */
     public function rename_index($xmldb_table, $xmldb_intex, $newname) {
         debugging('rename_index() is one experimental feature. You must not use it in production!', DEBUG_DEVELOPER);
+        $this->dispatch_before_schema_change(\core\hook\before_schema_change::OPERATION_RENAME_INDEX, $xmldb_table, newname: $newname, index: $xmldb_intex->getName());
 
         // Check newname isn't empty
         if (!$newname) {

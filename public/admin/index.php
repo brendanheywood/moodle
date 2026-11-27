@@ -755,6 +755,7 @@ if (!$outagelessupgrade) {
 
         // Install/upgrade all plugins and other parts.
         upgrade_noncore(true);
+        upgrade_complete();
     }
 
     // If this is the first install, indicate that this site is fully configured,

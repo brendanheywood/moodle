@@ -301,6 +301,8 @@ foreach ($settingsoutput as $setting => $value) {
 // to immediately start browsing the site.
 upgrade_themes();
 
+upgrade_complete();
+
 echo get_string('cliupgradefinished', 'admin', $a)."\n";
 
 if (!$options['maintenance']) {

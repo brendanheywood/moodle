@@ -2431,6 +2431,53 @@ final class ddl_test extends \database_driver_testcase {
     */
 
     /**
+     * Tests that the before_schema_change hook is dispatched for DDL operations.
+     *
+     * @covers \database_manager
+     */
+    public function test_before_schema_change_hook(): void {
+        $dbman = $this->tdb->get_manager();
+
+        $calls = [];
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(\core\hook\before_schema_change::class, function ($hook) use (&$calls) {
+            $calls[] = [$hook->operation, $hook->table, $hook->field ?? $hook->key ?? $hook->index, $hook->newname];
+        });
+
+        $table = new xmldb_table('test_hook_table');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $dbman->create_table($table);
+
+        $field = new xmldb_field('name', XMLDB_TYPE_CHAR, '10');
+        $dbman->add_field($table, $field);
+        $dbman->rename_field($table, $field, 'newname');
+
+        $index = new xmldb_index('testindex', XMLDB_INDEX_NOTUNIQUE, ['newname']);
+        $dbman->add_index($table, $index);
+        $dbman->drop_index($table, $index);
+
+        $key = new xmldb_key('testkey', XMLDB_KEY_UNIQUE, ['newname']);
+        $dbman->add_key($table, $key);
+        $dbman->drop_key($table, $key);
+
+        $dbman->drop_table($table);
+
+        $this->assertSame([
+            ['create_table', 'test_hook_table', null, null],
+            ['add_field', 'test_hook_table', 'name', null],
+            ['rename_field', 'test_hook_table', 'name', 'newname'],
+            ['add_index', 'test_hook_table', 'testindex', null],
+            ['drop_index', 'test_hook_table', 'testindex', null],
+            ['add_key', 'test_hook_table', 'testkey', null],
+            ['drop_key', 'test_hook_table', 'testkey', null],
+            ['drop_table', 'test_hook_table', null, null],
+        ], $calls);
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
      * Tests check_database_schema().
      */
     public function test_check_database_schema(): void {

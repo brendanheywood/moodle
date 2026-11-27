@@ -1,0 +1,20 @@
+issueNumber: MDL-90747
+notes:
+  core:
+    - message: >-
+        New hooks allow plugins to react to upgrades, schema changes and plugin
+        uninstalls.
+
+        \core\hook\before_upgrade_start is dispatched when an upgrade starts,
+        before any upgrade step is executed.
+
+        \core\hook\before_schema_change is dispatched by \database_manager
+        before a table is created, dropped or renamed, or a field, key or index
+        is added, changed, renamed or dropped (except during the initial site install).
+
+        \core\hook\after_upgrade_complete is dispatched once the upgrade has
+        finished, and includes its start time and duration.
+
+        \core\hook\after_plugin_uninstalled is dispatched once a plugin has been
+        uninstalled.
+      type: improved

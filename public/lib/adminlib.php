@@ -246,6 +246,8 @@ function uninstall_plugin($type, $name) {
     set_config('allversionshash', '');
 
     echo $OUTPUT->notification(get_string('success'), 'notifysuccess');
+
+    \core\di::get(\core\hook\manager::class)->dispatch(new \core\hook\after_plugin_uninstalled($component));
 }
 
 /**
