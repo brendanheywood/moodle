@@ -278,6 +278,10 @@ class task_log extends base {
             ->set_options([
                 \core\task\database_logger::TYPE_ADHOC => new lang_string('task_type:adhoc', 'admin'),
                 \core\task\database_logger::TYPE_SCHEDULED => new lang_string('task_type:scheduled', 'admin'),
+            ])
+            ->set_url_values([
+                \core\task\database_logger::TYPE_ADHOC => 'adhoc',
+                \core\task\database_logger::TYPE_SCHEDULED => 'scheduled',
             ]);
 
         // Output filter (Filter by task output).
