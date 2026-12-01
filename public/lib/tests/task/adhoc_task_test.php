@@ -41,6 +41,46 @@ final class adhoc_task_test extends \advanced_testcase {
     }
 
     /**
+     * Description and URL are optional, and exceptions thrown while generating them are ignored.
+     */
+    public function test_description_and_url(): void {
+        $task = new \core\task\adhoc_test_task();
+        $this->assertNull($task->get_description());
+        $this->assertNull($task->get_description_safe());
+        $this->assertNull($task->get_url_safe());
+
+        $good = new class extends \core\task\adhoc_task {
+            public function execute() {
+            }
+
+            public function get_description(): ?string {
+                return 'Doing <b>things</b>';
+            }
+
+            public function get_url(): ?\moodle_url {
+                return new \moodle_url('/things.php');
+            }
+        };
+        $this->assertEquals('Doing <b>things</b>', $good->get_description_safe());
+        $this->assertStringEndsWith('/things.php', $good->get_url_safe()->get_path());
+
+        $bad = new class extends \core\task\adhoc_task {
+            public function execute() {
+            }
+
+            public function get_description(): ?string {
+                throw new \moodle_exception('invalidcourseid');
+            }
+
+            public function get_url(): ?\moodle_url {
+                throw new \coding_exception('broken');
+            }
+        };
+        $this->assertNull($bad->get_description_safe());
+        $this->assertNull($bad->get_url_safe());
+    }
+
+    /**
      * Test getting name of task that implements it's own get_name method
      */
     public function test_get_name(): void {

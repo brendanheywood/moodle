@@ -338,7 +338,7 @@ class tool_task_renderer extends plugin_renderer_base {
             $data[] = new html_table_row([
                 $taskidcell,
                 new html_table_cell($nextrun),
-                new html_table_cell($task->get_custom_data_as_string()),
+                new html_table_cell($this->adhoc_payload_cell($task)),
                 $failedcell,
                 $faildelaycell,
                 $deletecell,
@@ -347,6 +347,55 @@ class tool_task_renderer extends plugin_renderer_base {
         $table->data = $data;
 
         return $table;
+    }
+
+    /**
+     * Render the payload of an adhoc task: its description if it has one, with the raw custom data on demand.
+     *
+     * @param \core\task\adhoc_task $task
+     * @return string HTML
+     */
+    private function adhoc_payload_cell(\core\task\adhoc_task $task): string {
+        $raw = $task->get_custom_data_as_string();
+        $description = $task->get_description_safe();
+        if ($description === null) {
+            return $raw;
+        }
+        if ($url = $task->get_url_safe()) {
+            $description .= ' ' . html_writer::link($url, get_string('view'));
+        }
+        // A single source icon button which toggles between the description and its source.
+        $label = get_string('viewcustomdata', 'tool_task');
+        $toggle = html_writer::tag('button', $this->output->pix_icon('e/source_code', $label, 'moodle', ['class' => 'icon m-0']), [
+            'type' => 'button',
+            'class' => 'btn btn-sm btn-outline-secondary float-end ms-2 mb-1 d-inline-flex align-items-center justify-content-center p-0',
+            'style' => 'width: 1.75rem; height: 1.75rem; font-size: 0.75rem;',
+            'data-action' => 'task-payload-toggle',
+            'aria-pressed' => 'false',
+            'title' => $label,
+        ]);
+        $this->page->requires->js_amd_inline("
+            document.querySelectorAll('[data-action=\"task-payload-toggle\"]').forEach((button) => {
+                if (button.dataset.bound) {
+                    return;
+                }
+                button.dataset.bound = '1';
+                button.addEventListener('click', () => {
+                    const cell = button.closest('.task-payload');
+                    const source = button.getAttribute('aria-pressed') !== 'true';
+                    button.setAttribute('aria-pressed', source ? 'true' : 'false');
+                    button.classList.toggle('active', source);
+                    cell.querySelector('.task-description').hidden = source;
+                    cell.querySelector('.task-payload-source').hidden = !source;
+                });
+            });
+        ");
+        return html_writer::div(
+            $toggle .
+            html_writer::div($description, 'task-description') .
+            html_writer::tag('pre', s($raw), ['class' => 'task-payload-source mb-0', 'hidden' => 'hidden']),
+            'task-payload clearfix'
+        );
     }
 
     /**
@@ -428,6 +477,12 @@ class tool_task_renderer extends plugin_renderer_base {
             if ($task->is_overridden()) {
                 // Let the user know the scheduled task is defined in config.
                 $namecellcontent .= "\n" . html_writer::div(get_string('configoverride', 'admin'), 'alert-info');
+            }
+            if ($description = $task->get_description_safe()) {
+                if ($url = $task->get_url_safe()) {
+                    $description .= ' ' . html_writer::link($url, get_string('view'));
+                }
+                $namecellcontent .= "\n" . html_writer::div($description, 'task-description');
             }
             $namecell = new html_table_cell($namecellcontent);
             $namecell->header = true;

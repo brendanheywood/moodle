@@ -68,6 +68,55 @@ abstract class task_base {
     abstract public function get_name();
 
     /**
+     * Optionally describe what this specific task run is doing, in a human readable, localised, HTML string.
+     *
+     * Mirrors \core\event\base::get_description(). Tasks may override this to explain their custom data. The
+     * implementation should load any data on a best effort basis, but callers must use
+     * {@see self::get_description_safe()} which ignores any exception thrown.
+     *
+     * @return string|null HTML description, or null if the task does not provide one.
+     */
+    public function get_description(): ?string {
+        return null;
+    }
+
+    /**
+     * Optionally return a URL relevant to this task, mirroring \core\event\base::get_url().
+     *
+     * @return \moodle_url|null
+     */
+    public function get_url(): ?\moodle_url {
+        return null;
+    }
+
+    /**
+     * Get the description, ignoring any exception thrown while generating it.
+     *
+     * @return string|null
+     */
+    final public function get_description_safe(): ?string {
+        try {
+            $description = $this->get_description();
+        } catch (\Throwable $e) {
+            return null;
+        }
+        return ($description === null || $description === '') ? null : $description;
+    }
+
+    /**
+     * Get the URL, ignoring any exception thrown while generating it.
+     *
+     * @return \moodle_url|null
+     */
+    final public function get_url_safe(): ?\moodle_url {
+        try {
+            return $this->get_url();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * Set the current lock for this task.
      * @param \core\lock\lock $lock
      */

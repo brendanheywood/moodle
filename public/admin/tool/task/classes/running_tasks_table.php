@@ -88,19 +88,46 @@ class running_tasks_table extends \table_sql {
      * @return  string
      */
     public function col_classname($row): string {
+        global $DB;
+
         $output = $row->classname;
         if ($row->type == 'scheduled') {
             if (class_exists($row->classname)) {
                 $task = di::make($row->classname);
                 if ($task instanceof \core\task\scheduled_task) {
                     $output .= \html_writer::tag('div', $task->get_name(), ['class' => 'task-class']);
+                    $output .= self::describe_task($task);
                 }
             }
         } else if ($row->type == 'adhoc') {
             $output .= \html_writer::tag('div',
                 get_string('adhoctaskid', 'tool_task', $row->id), ['class' => 'task-class']);
+            try {
+                $record = $DB->get_record('task_adhoc', ['id' => $row->id]);
+                $output .= $record ? self::describe_task(manager::adhoc_task_from_record($record)) : '';
+            } catch (\Throwable $e) {
+                // The description is best effort only.
+                debugging($e->getMessage(), DEBUG_DEVELOPER);
+            }
         }
         return $output;
+    }
+
+    /**
+     * Render the optional description of a task, linked to its URL when it has one.
+     *
+     * @param \core\task\task_base $task
+     * @return string
+     */
+    private static function describe_task(\core\task\task_base $task): string {
+        $description = $task->get_description_safe();
+        if ($description === null) {
+            return '';
+        }
+        if ($url = $task->get_url_safe()) {
+            $description .= ' ' . \html_writer::link($url, get_string('view'));
+        }
+        return \html_writer::div($description, 'task-description');
     }
 
     /**

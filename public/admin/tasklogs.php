@@ -58,9 +58,14 @@ if (null !== $logid) {
         exit;
     }
 
+    $description = null;
     try {
         $class = di::make($log->classname);
         $title = $class->get_name();
+        $description = $class instanceof \core\task\scheduled_task ? $class->get_description_safe() : null;
+        if ($description !== null && ($url = $class->get_url_safe())) {
+            $description .= ' ' . html_writer::link($url, get_string('view'));
+        }
     } catch (Exception $e) {
         $title = $log->classname;
     }
@@ -68,6 +73,9 @@ if (null !== $logid) {
 
     $PAGE->navbar->add($title, '');
     echo $OUTPUT->header();
+    if (!empty($description)) {
+        echo html_writer::div($description, 'task-description mb-3');
+    }
     echo html_writer::start_tag('pre', ['class' => 'task-output', 'style' => 'min-height: 24lh']);
 
     echo tool_task_mtrace_wrapper($log->output);
