@@ -1234,4 +1234,27 @@ final class grade_item_test extends \grade_base_testcase {
         $this->expectException("moodle_exception");
         $gi2 = $gi->duplicate();
     }
+
+    /**
+     * Getting the context of a grade item for a site-wide disabled module must not rebuild the course cache.
+     */
+    public function test_get_context_disabled_module_does_not_rebuild_cache(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id]);
+        $gradeitem = \grade_item::fetch([
+            'courseid' => $course->id, 'itemtype' => 'mod', 'itemmodule' => 'assign', 'iteminstance' => $assign->id,
+        ]);
+
+        $DB->set_field('modules', 'visible', 0, ['name' => 'assign']);
+        rebuild_course_cache($course->id, true);
+        $cacherev = $DB->get_field('course', 'cacherev', ['id' => $course->id]);
+
+        $expected = \context_module::instance($assign->cmid)->id;
+        $this->assertEquals($expected, $gradeitem->get_context()->id);
+        $this->assertEquals($expected, $gradeitem->get_context()->id);
+        $this->assertEquals($cacherev, $DB->get_field('course', 'cacherev', ['id' => $course->id]));
+    }
 }

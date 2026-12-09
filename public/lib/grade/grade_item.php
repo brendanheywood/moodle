@@ -2690,10 +2690,15 @@ class grade_item extends grade_object {
      * @return context
      */
     public function get_context() {
+        global $DB;
+
         if ($this->itemtype == 'mod') {
             $modinfo = get_fast_modinfo($this->courseid);
             // Sometimes the course module cache is out of date and needs to be rebuilt.
-            if (!isset($modinfo->instances[$this->itemmodule][$this->iteminstance])) {
+            // Modules disabled site-wide are never in the cache, so rebuilding would never help and
+            // would just bump the course cacherev on every call.
+            if (!isset($modinfo->instances[$this->itemmodule][$this->iteminstance]) &&
+                    $DB->get_field('modules', 'visible', ['name' => $this->itemmodule]) !== '0') {
                 rebuild_course_cache($this->courseid, true);
                 $modinfo = get_fast_modinfo($this->courseid);
             }
