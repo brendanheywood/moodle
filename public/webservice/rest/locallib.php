@@ -39,6 +39,9 @@ require_once("$CFG->dirroot/webservice/lib.php");
  */
 class webservice_rest_server extends webservice_base_server {
 
+    /** @var string Prefix of headers carrying request parameters. */
+    protected const HEADER_PREFIX = 'X-Moodle-WS-';
+
     /** @var string return method ('xml' or 'json') */
     protected $restformat;
 
@@ -57,6 +60,8 @@ class webservice_rest_server extends webservice_base_server {
      * Set the request format to.
      */
     public function set_rest_format(): void {
+        $this->apply_request_headers();
+
         // Get GET and POST parameters.
         $methodvariables = array_merge($_GET, $_POST);
 
@@ -64,6 +69,56 @@ class webservice_rest_server extends webservice_base_server {
         $restformatisset = isset($methodvariables['moodlewsrestformat'])
                 && (($methodvariables['moodlewsrestformat'] == 'xml' || $methodvariables['moodlewsrestformat'] == 'json'));
         $this->restformat = $restformatisset ? $methodvariables['moodlewsrestformat'] : 'xml';
+    }
+
+    /**
+     * Get the HTTP request headers with their original case.
+     *
+     * @return array
+     */
+    protected function get_request_headers(): array {
+        return function_exists('getallheaders') ? (getallheaders() ?: []) : [];
+    }
+
+    /**
+     * Merge request parameters supplied via HTTP headers into $_GET.
+     *
+     * Supported headers:
+     *  - Authorization: Bearer <token>  (equivalent to wstoken)
+     *  - X-Moodle-WS-<name>: <value>  one header per parameter. Header names cannot contain
+     *    square brackets, so use dots for array keys: "courseids[0]" is sent as
+     *    "X-Moodle-WS-courseids.0" and "options[0][name]" as "X-Moodle-WS-options.0.name".
+     *
+     * Parameters sent in the query string or POST body always take precedence.
+     * Safe to call more than once.
+     */
+    protected function apply_request_headers(): void {
+        $params = [];
+
+        foreach ($this->get_request_headers() as $header => $value) {
+            if (strcasecmp($header, 'Authorization') === 0) {
+                if (preg_match('/^Bearer\s+(\S+)$/i', $value, $matches)) {
+                    $params['wstoken'] = $matches[1];
+                }
+            } else if (stripos($header, self::HEADER_PREFIX) === 0 && strlen($header) > strlen(self::HEADER_PREFIX)) {
+                $path = explode('.', substr($header, strlen(self::HEADER_PREFIX)));
+                $target = &$params;
+                foreach ($path as $key) {
+                    if (!isset($target[$key]) || !is_array($target[$key])) {
+                        $target[$key] = [];
+                    }
+                    $target = &$target[$key];
+                }
+                $target = $value;
+                unset($target);
+            }
+        }
+
+        foreach ($params as $name => $value) {
+            if (!isset($_GET[$name]) && !isset($_POST[$name])) {
+                $_GET[$name] = $value;
+            }
+        }
     }
 
     /**
@@ -76,6 +131,8 @@ class webservice_rest_server extends webservice_base_server {
      *  5/ return rest format xml/json
      */
     protected function parse_request() {
+
+        $this->apply_request_headers();
 
         // Retrieve and clean the POST/GET parameters from the parameters specific to the server.
         parent::set_web_service_call_settings();

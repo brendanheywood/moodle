@@ -208,4 +208,50 @@ final class server_test extends \advanced_testcase {
         $method = new \ReflectionMethod('webservice_rest_server', 'xmlize_result');
         $this->assertEquals($expected, $method->invoke(null, $value, $description));
     }
+
+    /**
+     * Read a protected server property.
+     *
+     * @param object $server
+     * @param string $name
+     * @return mixed
+     */
+    private function prop(object $server, string $name) {
+        $property = new \ReflectionProperty($server, $name);
+        return $property->getValue($server);
+    }
+
+    /**
+     * Parameters can be supplied via the Authorization and X-Moodle-WS-* headers.
+     */
+    public function test_request_headers(): void {
+        $_GET = ['wsfunction' => 'from_get'];
+        $_POST = [];
+
+        $server = new class (WEBSERVICE_AUTHMETHOD_PERMANENT_TOKEN) extends \webservice_rest_server {
+            #[\Override]
+            protected function get_request_headers(): array {
+                return [
+                    'Authorization' => 'Bearer abc123',
+                    'x-moodle-ws-wsfunction' => 'from_header',
+                    'X-Moodle-WS-moodlewsrestformat' => 'json',
+                    'X-Moodle-WS-courseids.0' => '1',
+                    'X-Moodle-WS-courseids.1' => '2',
+                    'X-Moodle-WS-options.0.name' => 'x',
+                    'X-Moodle-WS-options.0.value' => 'y',
+                ];
+            }
+        };
+        $method = new \ReflectionMethod($server, 'parse_request');
+        $method->invoke($server);
+
+        $this->assertEquals('abc123', $this->prop($server, 'token'));
+        $this->assertEquals('from_get', $this->prop($server, 'functionname'));
+        $this->assertEquals([
+            'courseids' => ['1', '2'],
+            'options' => [['name' => 'x', 'value' => 'y']],
+        ], $this->prop($server, 'parameters'));
+        $this->assertEquals('json', $this->prop($server, 'restformat'));
+
+    }
 }
