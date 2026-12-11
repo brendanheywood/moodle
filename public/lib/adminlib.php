@@ -708,6 +708,7 @@ function admin_externalpage_setup($section, $extrabutton = '', ?array $extraurlp
         $actualurl = $extpage->url;
     }
 
+    $PAGE->set_adminsection($section);
     $PAGE->set_url($actualurl, $extraurlparams);
     if (strpos($PAGE->pagetype, 'admin-') !== 0) {
         $PAGE->set_pagetype('admin-' . $PAGE->pagetype);

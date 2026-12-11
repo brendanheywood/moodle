@@ -26,7 +26,6 @@
     * title - form title
     * settings - raw html for settings
     * showsave - true if we need save buttons
-    * sectionnav - (optional) raw html of the navigation for the section containing this page
 
     Example context (json):
     {
@@ -40,13 +39,6 @@
 {{!
     Settings.
 }}
-{{#sectionnav}}
-<div class="row">
-    <div class="col-lg-3 col-xl-2 mb-3">
-        {{{sectionnav}}}
-    </div>
-    <div class="col-lg-9 col-xl-10">
-{{/sectionnav}}
 <form action="{{actionurl}}" method="post" id="adminsettings">
     <div class="settingsform">
         {{#params}}
@@ -68,7 +60,3 @@
         {{/showsave}}
     </div>
 </form>
-{{#sectionnav}}
-    </div>
-</div>
-{{/sectionnav}}

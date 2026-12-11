@@ -13,6 +13,7 @@ $PAGE->set_context(context_system::instance());
 $PAGE->set_url('/admin/settings.php', array('section' => $section));
 $PAGE->set_pagetype('admin-setting-' . $section);
 $PAGE->set_pagelayout('admin');
+$PAGE->set_adminsection($section);
 $PAGE->navigation->clear_cache();
 navigation_node::require_admin_tree();
 
@@ -157,10 +158,6 @@ if (empty($SITE->fullname)) {
         'title' => $settingspage->visiblename,
         'settings' => $settingspage->output_html(),
         'showsave' => $settingspage->show_save(),
-        'sectionnav' => trim($OUTPUT->render_from_template(
-            'core_admin/section_navigation',
-            (new \core_admin\output\section_navigation($adminroot, $section))->export_for_template($OUTPUT),
-        )),
     ];
 
     echo $OUTPUT->render_from_template('core_admin/settings', $context);

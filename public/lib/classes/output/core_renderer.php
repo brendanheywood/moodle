@@ -4626,6 +4626,33 @@ EOD;
     }
 
     /**
+     * The navigation for the section of the admin tree the page is in, for layouts that show it beside the content.
+     *
+     * Only pages using the admin layout get it, so a page can opt out by using another layout.
+     *
+     * @return string The HTML, or an empty string if there is nothing to show.
+     */
+    public function admin_section_navigation(): string {
+        global $CFG;
+
+        if ($this->page->pagelayout !== 'admin') {
+            return '';
+        }
+        // Pages that don't set their section are found from the active node in the admin tree of the settings navigation.
+        $section = $this->page->adminsection;
+        if ($section === null) {
+            $adminnode = $this->page->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
+            $section = $adminnode ? ($adminnode->find_active_node()?->key ?: null) : null;
+        }
+        if (!$section) {
+            return '';
+        }
+        require_once($CFG->libdir . '/adminlib.php');
+        $navigation = new \core_admin\output\section_navigation(admin_get_root(false, false), $section);
+        return trim($this->render_from_template('core_admin/section_navigation', $navigation->export_for_template($this)));
+    }
+
+    /**
      * This is an optional menu that can be added to a layout by a theme. It contains the
      * menu for the most specific thing from the settings block. E.g. Module administration.
      *

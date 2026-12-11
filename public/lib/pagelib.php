@@ -202,6 +202,12 @@ class moodle_page {
     protected $_pagelayout = 'base';
 
     /**
+     * @var string|null The name of the admin tree page being shown, so a layout can show the navigation
+     * for the section it is in.
+     */
+    protected $_adminsection = null;
+
+    /**
      * @var array List of theme layout options, these are ignored by core.
      * To be used in individual theme layout files only.
      */
@@ -643,6 +649,25 @@ class moodle_page {
      */
     protected function magic_get_pagelayout() {
         return $this->_pagelayout;
+    }
+
+    /**
+     * Please do not call this method directly, use the ->adminsection syntax. {@link moodle_page::__get()}.
+     * @return string|null The name of the admin tree page being shown, if any.
+     */
+    protected function magic_get_adminsection() {
+        return $this->_adminsection;
+    }
+
+    /**
+     * Set the admin tree page being shown, so layouts that support it can show the navigation for its section.
+     *
+     * Pages using the admin layout get the section navigation, other layouts such as report do not.
+     *
+     * @param string|null $adminsection The name of the page in the admin tree.
+     */
+    public function set_adminsection(?string $adminsection): void {
+        $this->_adminsection = $adminsection;
     }
 
     /**

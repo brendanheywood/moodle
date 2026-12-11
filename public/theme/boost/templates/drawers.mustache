@@ -166,7 +166,19 @@
                                 </div>
                             </div>
                         {{/overflow}}
-                        {{{ output.main_content }}}
+                        {{#adminsectionnav}}
+                            <div class="row">
+                                <div class="col-lg-3 col-xl-2 mb-3 d-none d-lg-block">
+                                    {{{adminsectionnav}}}
+                                </div>
+                                <div class="col-lg-9 col-xl-10">
+                                    {{{ output.main_content }}}
+                                </div>
+                            </div>
+                        {{/adminsectionnav}}
+                        {{^adminsectionnav}}
+                            {{{ output.main_content }}}
+                        {{/adminsectionnav}}
                         {{{ output.activity_navigation }}}
                         {{{ output.course_content_footer }}}
 
