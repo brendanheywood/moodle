@@ -890,3 +890,41 @@ $notification-cta-brands: (
 .notification-label-notice {
     color: var(--mds-text-feedback-info, #00475a);
 }
+
+/* Admin tree link pages: fixed width columns, sections flow down each column and then into the next. */
+.settings-link-sections {
+    column-width: 17rem;
+    column-gap: 2rem;
+
+    section {
+        margin-bottom: 1.5rem;
+
+        // A section can continue in the next column after the end of any list, even a nested one,
+        // but a heading or label must stay with the first item below it.
+        h4,
+        span.nav-link {
+            break-after: avoid;
+        }
+
+        h4 {
+            break-inside: avoid;
+        }
+
+        li {
+            break-inside: avoid;
+        }
+
+        li:has(> ul) {
+            break-inside: auto;
+        }
+
+        // Never strand fewer than 5 items of a list at the start or end of a column.
+        li:nth-child(-n+4):not(:last-child) {
+            break-after: avoid;
+        }
+
+        li:nth-last-child(-n+4):not(:first-child) {
+            break-before: avoid;
+        }
+    }
+}

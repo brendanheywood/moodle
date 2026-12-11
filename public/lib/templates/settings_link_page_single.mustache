@@ -28,15 +28,20 @@
     }
 }}
 {{#display}}
-    {{#action}}
-        <li><a href="{{{action}}}">{{text}}</a></li>
-    {{/action}}
-    {{^action}}
+    {{#children.count}}
         <li><strong>{{text}}</strong></li>
-    {{/action}}
+    {{/children.count}}
+    {{^children.count}}
+        {{#action}}
+            <li><a href="{{{action}}}">{{text}}</a></li>
+        {{/action}}
+        {{^action}}
+            <li><strong>{{text}}</strong></li>
+        {{/action}}
+    {{/children.count}}
     {{#children.count}}
         <li>
-            <ul class="list-unstyled ms-2">
+            <ul class="list-unstyled ms-3">
                 {{#children}}
                     {{> core/settings_link_page_single }}
                 {{/children}}
