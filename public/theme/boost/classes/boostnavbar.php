@@ -56,7 +56,9 @@ class boostnavbar implements \renderable {
         global $PAGE;
 
         // Remove the navbar nodes that already exist in the primary navigation menu.
-        $this->remove_items_that_exist_in_navigation($PAGE->primarynav);
+        // Admin pages keep the full trail, so "Site administration" stays as its root.
+        $isadminpage = $this->page->pagelayout === 'admin';
+        $this->remove_items_that_exist_in_navigation($PAGE->primarynav, $isadminpage ? ['root'] : []);
 
         // Defines whether section items with an action should be removed by default.
         $removesections = true;
@@ -130,7 +132,7 @@ class boostnavbar implements \renderable {
             }
         }
 
-        if ($this->page->context->contextlevel == CONTEXT_SYSTEM) {
+        if ($this->page->context->contextlevel == CONTEXT_SYSTEM && !$isadminpage) {
             // Remove the navbar nodes that already exist in the secondary navigation menu.
             $this->remove_items_that_exist_in_navigation($PAGE->secondarynav);
         }
@@ -277,8 +279,9 @@ class boostnavbar implements \renderable {
      * (primary or secondary).
      *
      * @param view $navigationview The navigation view object.
+     * @param string[] $keepkeys Keys of breadcrumb items to keep even if they exist in the navigation view.
      */
-    protected function remove_items_that_exist_in_navigation(view $navigationview): void {
+    protected function remove_items_that_exist_in_navigation(view $navigationview, array $keepkeys = []): void {
         // Loop through the navigation view items and create a 'text' => 'action' array which will be later used
         // to compare whether any of the breadcrumb items matches these pairs.
         $navigationviewitems = [];
@@ -291,6 +294,9 @@ class boostnavbar implements \renderable {
         // Loop through the breadcrumb items and if the item's 'text' and 'action' values matches with any of the
         // existing navigation view items, remove it from the breadcrumbs.
         foreach ($this->items as $item) {
+            if (in_array($item->key, $keepkeys, true)) {
+                continue;
+            }
             list($itemtext, $itemaction) = $this->get_node_text_and_action($item);
             if ($itemaction) {
                 if (array_key_exists($itemtext, $navigationviewitems) &&
