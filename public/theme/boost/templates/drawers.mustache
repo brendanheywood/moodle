@@ -155,7 +155,9 @@
                         {{#hasregionmainsettingsmenu}}
                             <div class="region_main_settings_menu_proxy"></div>
                         {{/hasregionmainsettingsmenu}}
-                        {{{ output.course_content_header }}}
+                        {{^adminsectionnav}}
+                            {{{ output.course_content_header }}}
+                        {{/adminsectionnav}}
                         {{#headercontent}}
                             {{> core/activity_header }}
                         {{/headercontent}}
@@ -172,6 +174,7 @@
                                     {{{adminsectionnav}}}
                                 </div>
                                 <div class="col-lg-9 col-xl-10">
+                                    {{{ output.course_content_header }}}
                                     {{{ output.main_content }}}
                                 </div>
                             </div>
