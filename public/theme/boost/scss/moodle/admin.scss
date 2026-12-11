@@ -928,3 +928,8 @@ $notification-cta-brands: (
         }
     }
 }
+
+// Keep the page width the same whether or not the current tab needs a scrollbar.
+html:has(.settings-link-sections) {
+    scrollbar-gutter: stable;
+}
