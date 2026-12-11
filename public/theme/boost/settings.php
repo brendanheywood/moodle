@@ -22,8 +22,10 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// Created outside of fulltree so the page is in the admin tree used for navigation, not just when the settings are rendered.
+$settings = new theme_boost_admin_settingspage_tabs('themesettingboost', get_string('configtitle', 'theme_boost'));
+
 if ($ADMIN->fulltree) {
-    $settings = new theme_boost_admin_settingspage_tabs('themesettingboost', get_string('configtitle', 'theme_boost'));
     $page = new admin_settingpage('theme_boost_general', get_string('generalsettings', 'theme_boost'));
 
     // Unaddable blocks.
