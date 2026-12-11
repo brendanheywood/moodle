@@ -31,7 +31,7 @@
                     {
                         "text": "",
                         "children": [
-                            {"text": "A link", "action": "#", "haschildren": false, "children": []}
+                            {"text": "A link", "url": "#", "haschildren": false, "children": []}
                         ]
                     }
                 ]
@@ -43,7 +43,7 @@
                     {
                         "text": "A section",
                         "children": [
-                            {"text": "A link", "action": "#", "haschildren": false, "children": []}
+                            {"text": "A link", "url": "#", "haschildren": false, "children": []}
                         ]
                     }
                 ]
@@ -67,9 +67,9 @@
                 {{#sections}}
                     <section>
                         {{#text}}<h4>{{text}}</h4>{{/text}}
-                        <ul class="list-unstyled">
+                        <ul class="nav flex-column">
                             {{#children}}
-                                {{> core/settings_link_page_single }}
+                                {{> core/admin_tree_item }}
                             {{/children}}
                         </ul>
                     </section>

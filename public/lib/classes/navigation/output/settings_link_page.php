@@ -60,7 +60,7 @@ class settings_link_page implements renderable, templatable {
      * @return stdClass
      */
     protected function export_node(navigation_node $node): stdClass {
-        $action = $node->action instanceof \moodle_url ? $node->action->out() : (string) $node->action;
+        $url = $node->action instanceof \moodle_url ? $node->action->out() : (string) $node->action;
         $children = [];
         foreach ($node->children as $child) {
             if ($child->display) {
@@ -69,7 +69,8 @@ class settings_link_page implements renderable, templatable {
         }
         return (object) [
             'text' => $node->text,
-            'action' => $action,
+            'url' => $url,
+            'current' => false,
             'haschildren' => !empty($children),
             'children' => $children,
         ];
