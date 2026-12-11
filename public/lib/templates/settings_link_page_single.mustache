@@ -22,30 +22,28 @@
     Example context (json):
     {
         "text": "Root of menu",
-        "key": "test0",
-        "display": true,
-        "children": []
+        "action": "",
+        "haschildren": true,
+        "children": [
+            {"text": "A link", "action": "#", "haschildren": false, "children": []}
+        ]
     }
 }}
-{{#display}}
-    {{#children.count}}
+{{#haschildren}}
+    <li><strong>{{text}}</strong></li>
+    <li>
+        <ul class="list-unstyled ms-3">
+            {{#children}}
+                {{> core/settings_link_page_single }}
+            {{/children}}
+        </ul>
+    </li>
+{{/haschildren}}
+{{^haschildren}}
+    {{#action}}
+        <li><a href="{{{action}}}">{{text}}</a></li>
+    {{/action}}
+    {{^action}}
         <li><strong>{{text}}</strong></li>
-    {{/children.count}}
-    {{^children.count}}
-        {{#action}}
-            <li><a href="{{{action}}}">{{text}}</a></li>
-        {{/action}}
-        {{^action}}
-            <li><strong>{{text}}</strong></li>
-        {{/action}}
-    {{/children.count}}
-    {{#children.count}}
-        <li>
-            <ul class="list-unstyled ms-3">
-                {{#children}}
-                    {{> core/settings_link_page_single }}
-                {{/children}}
-            </ul>
-        </li>
-    {{/children.count}}
-{{/display}}
+    {{/action}}
+{{/haschildren}}

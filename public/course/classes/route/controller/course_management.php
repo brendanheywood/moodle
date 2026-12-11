@@ -71,7 +71,10 @@ class course_management {
         $response->getBody()->write($OUTPUT->heading($title));
 
         if ($node) {
-            $response->getBody()->write($OUTPUT->render_from_template('core/settings_link_page', ['node' => $node]));
+            $linkpage = new \core\navigation\output\settings_link_page($node);
+            $response->getBody()->write(
+                $OUTPUT->render_from_template('core/settings_link_page', $linkpage->export_for_template($OUTPUT))
+            );
         }
 
         $response->getBody()->write($OUTPUT->footer());

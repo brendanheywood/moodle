@@ -21,106 +21,60 @@
 
     Example context (json):
     {
-        "node": {
-            "text": "Root of menu",
-            "key": "test0",
-            "display": true,
-            "children": [
-                {
-                    "text": "Child of menu",
-                    "key": "test1",
-                    "display": true,
-                    "children": []
-                }
-            ]
-        }
+        "secondarynavigation": false,
+        "tabs": [
+            {
+                "key": "test0",
+                "text": "Root of menu",
+                "active": true,
+                "sections": [
+                    {
+                        "text": "",
+                        "children": [
+                            {"text": "A link", "action": "#", "haschildren": false, "children": []}
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "test1",
+                "text": "Another tab",
+                "sections": [
+                    {
+                        "text": "A section",
+                        "children": [
+                            {"text": "A link", "action": "#", "haschildren": false, "children": []}
+                        ]
+                    }
+                ]
+            }
+        ]
     }
 }}
 {{^secondarynavigation}}
     <ul class="nav nav-tabs" role="tablist">
-        <!-- First the top most node and immediate children -->
-        <li class="nav-item">
-            <a class="nav-link active" href="#link{{node.key}}" data-bs-toggle="tab" role="tab" aria-selected="true">{{node.text}}</a>
-        </li>
-        <!-- Now the first level children with sub nodes -->
-        {{#node.children}}
-            {{#children.count}}
-                {{#display}}
-                    {{^is_short_branch}}
-                        <li class="nav-item">
-                            <a class="nav-link" href="#link{{key}}" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">{{text}}</a>
-                        </li>
-                    {{/is_short_branch}}
-                {{/display}}
-            {{/children.count}}
-        {{/node.children}}
+        {{#tabs}}
+            <li class="nav-item">
+                <a class="nav-link {{#active}}active{{/active}}" href="#link{{key}}" data-bs-toggle="tab" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" {{^active}}tabindex="-1"{{/active}}>{{text}}</a>
+            </li>
+        {{/tabs}}
     </ul>
 {{/secondarynavigation}}
 <div class="tab-content mt-3">
-    <div class="tab-pane active" id="link{{node.key}}" {{^secondarynavigation}}role="tabpanel"{{/secondarynavigation}}>
-        <div class="container-fluid settings-link-sections">
-            <section>
-                <ul class="list-unstyled">
-                    {{#node.children}}
-                        {{^children.count}}
-                            {{#display}}
-                                <li><a href="{{{action}}}">{{text}}</a></li>
-                            {{/display}}
-                        {{/children.count}}
-                    {{/node.children}}
-                </ul>
-            </section>
-
-            {{#node.children}}
-                {{#display}}
-                    {{#children.count}}
-                        {{#is_short_branch}}
-                            <section>
-                                <h4>{{text}}</h4>
-                                <ul class="list-unstyled">
-                                    {{#children}}
-                                        {{> core/settings_link_page_single }}
-                                    {{/children}}
-                                </ul>
-                            </section>
-                        {{/is_short_branch}}
-                    {{/children.count}}
-                {{/display}}
-            {{/node.children}}
-        </div>
-    </div>
-    {{#node.children}}
-        {{#children.count}}
-            <div class="tab-pane" id="link{{key}}" {{^secondarynavigation}}role="tabpanel"{{/secondarynavigation}}>
-                <div class="container-fluid settings-link-sections">
+    {{#tabs}}
+        <div class="tab-pane {{#active}}active{{/active}}" id="link{{key}}" {{^secondarynavigation}}role="tabpanel"{{/secondarynavigation}}>
+            <div class="container-fluid settings-link-sections">
+                {{#sections}}
                     <section>
-                        <h3>{{text}}</h3>
+                        {{#text}}<h4>{{text}}</h4>{{/text}}
                         <ul class="list-unstyled">
                             {{#children}}
-                                {{#display}}
-                                    {{^children.count}}
-                                        <li><a href="{{{action}}}">{{text}}</a></li>
-                                    {{/children.count}}
-                                {{/display}}
+                                {{> core/settings_link_page_single }}
                             {{/children}}
                         </ul>
                     </section>
-                    {{#children}}
-                        {{#display}}
-                            {{#children.count}}
-                                <section>
-                                    <h4>{{text}}</h4>
-                                    <ul class="list-unstyled">
-                                        {{#children}}
-                                            {{> core/settings_link_page_single }}
-                                        {{/children}}
-                                    </ul>
-                                </section>
-                            {{/children.count}}
-                        {{/display}}
-                    {{/children}}
-                </div>
+                {{/sections}}
             </div>
-        {{/children.count}}
-    {{/node.children}}
+        </div>
+    {{/tabs}}
 </div>

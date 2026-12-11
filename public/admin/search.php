@@ -94,8 +94,8 @@ if ($showsettingslinks) {
             $moremenu = new \core\navigation\output\more_menu($PAGE->secondarynav, 'nav-tabs', true, true);
             $secondarynavigation = $moremenu->export_for_template($OUTPUT);
         }
-        echo $OUTPUT->render_from_template('core/settings_link_page',
-            ['node' => $node, 'secondarynavigation' => $secondarynavigation]);
+        $linkpage = new \core\navigation\output\settings_link_page($node, $secondarynavigation, get_string('general'));
+        echo $OUTPUT->render_from_template('core/settings_link_page', $linkpage->export_for_template($OUTPUT));
     }
 }
 
