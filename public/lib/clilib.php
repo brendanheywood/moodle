@@ -292,6 +292,25 @@ function cli_get_terminal_width(int $default = 80): int {
 }
 
 /**
+ * Clean untrusted text so it is safe to print to a terminal.
+ *
+ * Strips control characters (including ESC, so ANSI/OSC escape sequences cannot be injected) and bidirectional
+ * overrides which could be used to visually spoof output. Tabs and newlines become a single space so that the
+ * text always stays on one row.
+ *
+ * Note this does not neutralise the placeholders used by {@see cli_ansi_format()}, so untrusted text must
+ * not be passed through that function. Format the surrounding markup first and append the cleaned text after.
+ *
+ * @param string $text Untrusted text.
+ * @return string Text that is safe to print.
+ */
+function cli_clean_text(string $text): string {
+    $text = fix_utf8($text);
+    $text = preg_replace('/[\t\r\n]+/', ' ', $text);
+    return preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text);
+}
+
+/**
  * Substitute cursor, colour, and bell placeholders in a CLI output to ANSI escape characters when ANSI is available.
  *
  * @param string $message

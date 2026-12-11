@@ -188,11 +188,15 @@ class core_renderer_cli extends core_renderer {
             $ascii .= '<cursor:up>';
             // Keep each row shorter than the terminal width, otherwise it wraps onto a second
             // row and the cursor-up movements above no longer land on the start of the bar.
+            // The text is cleaned and appended after the placeholders are converted, so it can
+            // neither inject escape sequences nor have its own text treated as a placeholder.
             $suffix = core_text::substr(sprintf("%3.1f%% %s", $percent, $estimate), 0, max(0, $width - $size - 3));
-            $msg = core_text::substr($msg, 0, $width - 1);
-            $ascii .= "[$bar] $suffix<line:erase>\n";
-            $ascii .= "$msg<line:erase>\n";
-            return cli_ansi_format($ascii);
+            $msg = core_text::substr(cli_clean_text($msg), 0, $width - 1);
+            return cli_ansi_format($ascii . "[$bar] ") .
+                $suffix .
+                cli_ansi_format("<line:erase>\n") .
+                $msg .
+                cli_ansi_format("<line:erase>\n");
         }
 
         // If we are not rendering to a tty, ie when piped to another command
@@ -208,7 +212,7 @@ class core_renderer_cli extends core_renderer {
         // the percentage, and only once.
         if ($percent >= 100 && empty($this->progressclosed[$id])) {
             $this->progressclosed[$id] = true;
-            $ascii .= sprintf("] %3.1f%%", $percent) . "\n$msg\n";
+            $ascii .= sprintf("] %3.1f%%", $percent) . "\n" . cli_clean_text($msg) . "\n";
         }
         return $ascii;
     }
