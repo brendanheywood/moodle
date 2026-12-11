@@ -90,12 +90,15 @@ class section_navigation implements renderable, templatable {
     }
 
     /**
-     * Whether the current page is a page directly in a node, rather than in a category of it.
+     * Whether the current page is a page directly in a tab, rather than in a section of it.
      *
      * @param category $node
      * @return bool
      */
     protected function is_loose_page(category $node): bool {
+        if (!in_array($node, $this->root->get_children(), true)) {
+            return false;
+        }
         foreach ($node->get_children() as $child) {
             if ($child->name === $this->current && !($child instanceof category)) {
                 return true;
