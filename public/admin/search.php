@@ -52,6 +52,15 @@ if ($data = data_submitted() and confirm_sesskey() and isset($data->action) and 
 
 $PAGE->set_primary_active_tab('siteadminnode');
 
+if ($query === '') {
+    // The tabs on this page rename the last breadcrumb item, so start with the default tab.
+    $searchnode = $PAGE->settingsnav->find('search', null);
+    if ($searchnode) {
+        $searchnode->text = get_string('general');
+    }
+    $PAGE->requires->js_call_amd('core_admin/link_page_crumb', 'init');
+}
+
 // and finally, if we get here, then there are matching settings and we have to print a form
 // to modify them
 echo $OUTPUT->header();
