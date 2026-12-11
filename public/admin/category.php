@@ -179,6 +179,16 @@ if ($errormsg !== '') {
 
 echo $OUTPUT->heading(get_string('admincategory', 'admin', $settingspage->visiblename), 2);
 
+$sectionnav = trim($OUTPUT->render_from_template(
+    'core_admin/section_navigation',
+    (new \core_admin\output\section_navigation($adminroot, $category))->export_for_template($OUTPUT),
+));
+if ($sectionnav !== '') {
+    echo html_writer::start_div('row');
+    echo html_writer::div($sectionnav, 'col-lg-3 col-xl-2');
+    echo html_writer::start_div('col-lg-9 col-xl-10');
+}
+
 echo html_writer::start_tag('form', ['action' => '', 'method' => 'post', 'id' => 'adminsettings']);
 echo html_writer::start_tag('div');
 echo html_writer::input_hidden_params(new url($PAGE->url, ['sesskey' => sesskey(), 'return' => $return]));
@@ -188,6 +198,11 @@ echo html_writer::tag('div', '<!-- -->', ['class' => 'clearer']);
 echo $outputhtml;
 echo html_writer::end_tag('fieldset');
 echo html_writer::end_tag('form');
+
+if ($sectionnav !== '') {
+    echo html_writer::end_div();
+    echo html_writer::end_div();
+}
 
 // Add the form change checker.
 $PAGE->requires->js_call_amd('core_form/changechecker', 'watchFormById', ['adminsettings']);

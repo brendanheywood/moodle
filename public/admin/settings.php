@@ -156,7 +156,11 @@ if (empty($SITE->fullname)) {
         'return' => $return,
         'title' => $settingspage->visiblename,
         'settings' => $settingspage->output_html(),
-        'showsave' => $settingspage->show_save()
+        'showsave' => $settingspage->show_save(),
+        'sectionnav' => trim($OUTPUT->render_from_template(
+            'core_admin/section_navigation',
+            (new \core_admin\output\section_navigation($adminroot, $section))->export_for_template($OUTPUT),
+        )),
     ];
 
     echo $OUTPUT->render_from_template('core_admin/settings', $context);
