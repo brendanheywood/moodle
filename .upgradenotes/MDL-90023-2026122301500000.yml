@@ -1,0 +1,10 @@
+issueNumber: MDL-90023
+notes:
+  core:
+    - message: >-
+        core_string_manager_standard::load_component_strings() now caches
+        strings in memory for the rest of the request. Previously, when
+        the string cache was disabled every get_string() call read the
+        language files from disk again. This now makes the upgrade process
+        much faster.
+      type: improved

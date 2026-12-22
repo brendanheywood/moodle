@@ -41,6 +41,8 @@ class core_string_manager_standard implements core_string_manager {
     protected $localroot;
     /** @var cache lang string cache - it will be optimised more later */
     protected $cache;
+    /** @var array strings loaded in this request, so they are not read again when the cache is disabled (e.g. upgrade) */
+    protected $requestcache = [];
     /** @var int get_string() counter */
     protected $countgetstring = 0;
     /** @var array use disk cache */
@@ -126,6 +128,9 @@ class core_string_manager_standard implements core_string_manager {
             if ($cachedstring !== false) {
                 return $cachedstring;
             }
+            if (isset($this->requestcache[$cachekey])) {
+                return $this->requestcache[$cachekey];
+            }
         }
 
         // No cache found - let us merge all possible sources of the strings.
@@ -207,6 +212,7 @@ class core_string_manager_standard implements core_string_manager {
             // cache it in MUC cache if not already there.
             if ($cachedstring === false) {
                 $this->cache->set($cachekey, $string);
+                $this->requestcache[$cachekey] = $string;
             }
         }
         return $string;
@@ -626,6 +632,7 @@ class core_string_manager_standard implements core_string_manager {
         // Clear the on-disk disk with aggregated string files.
         $this->cache->purge();
         $this->menucache->purge();
+        $this->requestcache = [];
 
         if (!$phpunitreset) {
             // Increment the revision counter.

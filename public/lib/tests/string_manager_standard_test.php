@@ -42,6 +42,7 @@ require_once($CFG->libdir.'/moodlelib.php');
  * @copyright 2013 David Mudrak <david@moodle.com>
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(core_string_manager_standard::class)]
 final class string_manager_standard_test extends \advanced_testcase {
 
     public function test_string_manager_instance(): void {
@@ -50,6 +51,36 @@ final class string_manager_standard_test extends \advanced_testcase {
         $otherroot = __DIR__.'/fixtures/langtest';
         $stringman = testable_core_string_manager::instance($otherroot);
         $this->assertInstanceOf('core_string_manager', $stringman);
+    }
+
+    /**
+     * Component strings are read from disk once per request even when the cache is disabled, as it is during upgrade.
+     */
+    public function test_load_component_strings_with_disabled_cache(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/cache/tests/fixtures/lib.php');
+
+        $this->resetAfterTest();
+        \cache_phpunit_factory::phpunit_disable();
+
+        $localroot = make_request_directory();
+        $localfile = "{$localroot}/en_local/moodle.php";
+        make_writable_directory(dirname($localfile));
+        file_put_contents($localfile, '<?php $string["yes"] = "First";');
+
+        $stringman = testable_core_string_manager::instance(__DIR__ . '/fixtures/langtest', $localroot);
+        $this->assertEquals('First', $stringman->load_component_strings('core', 'en')['yes']);
+
+        // The second call is served from memory, not by reading the changed file.
+        file_put_contents($localfile, '<?php $string["yes"] = "Second";');
+        $this->assertEquals('First', $stringman->load_component_strings('core', 'en')['yes']);
+
+        // Bypassing the cache still reads the file.
+        $this->assertEquals('Second', $stringman->load_component_strings('core', 'en', true)['yes']);
+
+        // Resetting the caches forgets the remembered strings.
+        $stringman->reset_caches(true);
+        $this->assertEquals('Second', $stringman->load_component_strings('core', 'en')['yes']);
     }
 
     public function test_get_language_dependencies(): void {
