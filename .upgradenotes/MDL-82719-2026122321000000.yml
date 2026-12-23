@@ -1,0 +1,12 @@
+issueNumber: MDL-82719
+notes:
+  core:
+    - message: >-
+        Added `\core\authentication\sso::authenticate_user()` (fetch the class with `\core\di::get()`) for single
+        sign-on auth plugins to log in a user the identity provider has already verified. Unlike
+        `authenticate_user_login()` it does not need a password, so it never runs the password policy check
+        (`$CFG->passwordpolicycheckonlogin`), does not update the stored password hash, and does not check or reset
+        the account lockout. SSO plugins should stop passing an empty, random or session key password to
+        `authenticate_user_login()`. Plugins which link a login to existing accounts of any auth method can pass
+        `anyuserauth: true`.
+      type: improved
