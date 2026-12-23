@@ -1,0 +1,9 @@
+issueNumber: MDL-82719
+notes:
+  auth_shibboleth:
+    - message: >-
+        Shibboleth login now logs users in with `\core\authentication\sso::authenticate_user()` instead of
+        `authenticate_user_login()` with a generated password. It no longer runs the password policy check, and it no
+        longer refuses an account which is locked out by failed password logins, because lockout only limits password
+        guessing and there is no password with Shibboleth.
+      type: changed

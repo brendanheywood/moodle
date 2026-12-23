@@ -41,19 +41,15 @@
     if (!empty($_SERVER[$pluginconfig->user_attribute])) {    // Shibboleth auto-login
         $frm = new stdClass();
         $frm->username = strtolower($_SERVER[$pluginconfig->user_attribute]);
-        // The password is never actually used, but needs to be passed to the functions 'user_login' and
-        // 'authenticate_user_login'. Shibboleth returns true for the function 'prevent_local_password', which is
-        // used when setting the password in '\core\authentication\password::update()'. When 'prevent_local_password'
-        // returns true, the password is set to 'not cached' (AUTH_PASSWORD_NOT_CACHED) in the Moodle DB. However,
-        // rather than setting the password to a hard-coded value, we will generate one each time, in case there are
-        // changes to the Shibboleth plugin and it is actually used.
-        $frm->password = \core\di::get(\core\authentication\password::class)->generate(8);
 
-    /// Check if the user has actually submitted login data to us
+        // Shibboleth has already authenticated the user, so there is no password. The user_login() call also records
+        // the Shibboleth session for single logout.
         $reason = null;
-
-        if ($shibbolethauth->user_login($frm->username, $frm->password)
-                && $user = authenticate_user_login($frm->username, $frm->password, false, $reason, false)) {
+        $sso = \core\di::get(\core\authentication\sso::class);
+        if (
+            $shibbolethauth->user_login($frm->username, '')
+            && $user = $sso->authenticate_user($frm->username, 'shibboleth', $reason)
+        ) {
             complete_user_login($user);
 
             if (user_not_fully_set_up($USER, true)) {
