@@ -641,9 +641,22 @@ class auth extends \auth_plugin_base {
             }
         }
 
-        // We used to call authenticate_user - but that won't work if the current user has a different default authentication
-        // method. Since we now ALWAYS link a login - if we get to here we can directly allow the user in.
-        $user = (object) $userinfo;
+        // The account was found, linked or created above, and may use any authentication method, so let users of any
+        // auth method in. This still checks the account is allowed to log in, for example that it is not suspended.
+        $reason = null;
+        $user = \core\di::get(\core\authentication\sso::class)->authenticate_user(
+            username: ((object) $userinfo)->username,
+            auth: $this->authtype,
+            failurereason: $reason,
+            createuser: false,
+            syncuser: false,
+            anyuserauth: true,
+        );
+        if (!$user) {
+            $SESSION->loginerrormsg = get_string('invalidlogin');
+            $client->log_out();
+            redirect(new moodle_url('/login/index.php'));
+        }
 
         // Add extra loggedin info.
         $this->set_extrauserinfo((array)$rawuserinfo);

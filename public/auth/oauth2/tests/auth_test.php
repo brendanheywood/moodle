@@ -48,6 +48,7 @@ final class auth_test extends \advanced_testcase {
         global $CFG;
         $this->resetAfterTest();
         $this->setAdminUser();
+        set_config('auth', 'oauth2');
         $wantsurl = new \moodle_url('/');
 
         $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
@@ -88,6 +89,43 @@ final class auth_test extends \advanced_testcase {
         // Make sure the extra record is in the user_loggedin event.
         $extrauserinfo = $event->other['extrauserinfo'];
         $this->assertEquals($info, $extrauserinfo);
+    }
+
+    /**
+     * A login linked to an account is refused when that account uses an auth method which cannot log in.
+     */
+    public function test_oauth2_complete_login_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('auth', 'oauth2,manual');
+
+        $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
+        $user = $this->getDataGenerator()->create_user(['auth' => 'nologin', 'email' => 'apple@example.com']);
+
+        $info = ['username' => 'apple', 'email' => 'apple@example.com', 'firstname' => 'Apple', 'lastname' => 'Fruit'];
+        \auth_oauth2\api::link_login($info, $issuer, $user->id, true);
+
+        $client = $this->createMock(\core\oauth2\client::class);
+        $client->method('get_raw_userinfo')->willReturn((object) $info);
+        $client->method('get_userinfo')->willReturn($info);
+        $client->method('get_issuer')->willReturn($issuer);
+
+        $auth = \core\di::get(\core\authentication::class)->get_plugin('oauth2');
+        $this->setUser(0);
+        $sink = $this->redirectEvents();
+        try {
+            @$auth->complete_login($client, new \moodle_url('/'));
+            $this->fail('The login should redirect back to the login page');
+        } catch (\moodle_exception $e) {
+            // The login is refused with a redirect back to the login page.
+            $this->assertStringContainsString('redirect', $e->getMessage());
+        }
+        $eventnames = array_map(fn($event) => $event::class, $sink->get_events());
+        $sink->close();
+
+        $this->assertContains(\core\event\user_login_failed::class, $eventnames);
+        $this->assertNotContains(\core\event\user_loggedin::class, $eventnames);
+        $this->assertFalse(isloggedin());
     }
 
     /**

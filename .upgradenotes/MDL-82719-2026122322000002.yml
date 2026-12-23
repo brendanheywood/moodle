@@ -1,0 +1,8 @@
+issueNumber: MDL-82719
+notes:
+  auth_oauth2:
+    - message: >-
+        OAuth 2 login now uses `\core\authentication\sso::authenticate_user()` to log users in, so it gets the same
+        checks as the other SSO plugins. It no longer lets in users who are unconfirmed, whose own auth method is
+        disabled or `nologin`, or if the OAuth 2 plugin itself is not enabled.
+      type: changed
