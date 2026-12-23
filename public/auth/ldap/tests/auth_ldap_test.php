@@ -445,22 +445,30 @@ final class auth_ldap_test extends \advanced_testcase {
      * Test logging in via LDAP calls a user_loggedin event.
      */
     public function test_ldap_user_loggedin_event(): void {
-        global $CFG, $DB, $USER;
+        global $CFG, $USER;
 
         $this->resetAfterTest();
 
         $this->assertFalse(isloggedin());
-        $user = $DB->get_record('user', array('username'=>'admin'));
+        $user = $this->getDataGenerator()->create_user(['auth' => 'ldap']);
 
         // Note: we are just going to trigger the function that calls the event,
         // not actually perform a LDAP login, for the sake of sanity.
-        $ldap = new \auth_plugin_ldap();
+        // The plugin is stubbed so that no LDAP server is needed to sync the user and their roles.
+        $ldap = $this->getMockBuilder(\auth_plugin_ldap::class)
+            ->onlyMethods(['get_userinfo', 'sync_roles'])
+            ->getMock();
+        $ldap->method('get_userinfo')->willReturn(false);
+        $authentication = $this->getMockBuilder(\core\authentication::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['get_plugin', 'get_enabled_plugins'])
+            ->getMock();
+        $authentication->method('get_enabled_plugins')->willReturn(['ldap']);
+        $authentication->method('get_plugin')->willReturn($ldap);
+        \core\di::set(\core\authentication::class, $authentication);
 
         // Set the key for the cache flag we want to set which is used by LDAP.
         set_cache_flag($ldap->pluginconfig . '/ntlmsess', sesskey(), $user->username, AUTH_NTLMTIMEOUT);
-
-        // We are going to need to set the sesskey as the user's password in order for the LDAP log in to work.
-        \core\di::get(\core\authentication\password::class)->update($user, sesskey());
 
         // The function ntlmsso_finish is responsible for triggering the event, so call it directly and catch the event.
         $sink = $this->redirectEvents();
@@ -475,7 +483,7 @@ final class auth_ldap_test extends \advanced_testcase {
         $event = reset($events);
         $this->assertInstanceOf('\core\event\user_loggedin', $event);
         $this->assertEquals('user', $event->objecttable);
-        $this->assertEquals('2', $event->objectid);
+        $this->assertEquals($user->id, $event->objectid);
         $this->assertEquals(\context_system::instance()->id, $event->contextid);
     }
 

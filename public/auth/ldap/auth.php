@@ -1770,7 +1770,7 @@ class auth_plugin_ldap extends auth_plugin_base {
 
     /**
      * Find the session set by ntlmsso_magic(), validate it and
-     * call authenticate_user_login() to authenticate the user through
+     * call \core\authentication\sso::authenticate_user() to authenticate the user through
      * the auth machinery.
      *
      * It is complemented by a similar check in user_login().
@@ -1787,10 +1787,10 @@ class auth_plugin_ldap extends auth_plugin_base {
             return false;
         }
 
-        // Here we want to trigger the whole authentication machinery
-        // to make sure no step is bypassed...
+        // The SSO login checks the user, but not the password policy or the account lockout. Lockout only limits
+        // password guessing, and there is no password here.
         $reason = null;
-        $user = authenticate_user_login($username, $key, false, $reason, false);
+        $user = \core\di::get(\core\authentication\sso::class)->authenticate_user($username, 'ldap', $reason);
         if ($user) {
             complete_user_login($user);
 
