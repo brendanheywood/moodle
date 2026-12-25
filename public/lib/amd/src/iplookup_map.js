@@ -14,29 +14,37 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Iplookup utility functions
+ * Shows the location of an IP address on a Google Map.
  *
- * @package    core_iplookup
+ * The Google Maps API script must already be loaded on the page.
+ *
+ * @module     core/iplookup_map
+ * @author     Brendan Heywood <brendan@catalyst-au.net>
+ * @copyright  2026 Catalyst IT
  * @copyright  2008 Petr Skoda (http://skodak.org)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-M.core_iplookup = {};
+/**
+ * Draw a map with a marker at the given location.
+ *
+ * @param {Number} latitude
+ * @param {Number} longitude
+ * @param {String} ip The IP address, used as the marker title
+ */
+export const init = (latitude, longitude, ip) => {
+    const google = window.google;
+    const position = new google.maps.LatLng(latitude, longitude);
 
-M.core_iplookup.init3 = function(Y, latitude, longitude, ip) {
-    var ipLatlng = new google.maps.LatLng(latitude, longitude);
-
-    var mapOptions = {
-        center: ipLatlng,
+    const map = new google.maps.Map(document.getElementById('map'), {
+        center: position,
         zoom: 6,
-        mapTypeId: google.maps.MapTypeId.ROADMAP
-    };
+        mapTypeId: google.maps.MapTypeId.ROADMAP,
+    });
 
-    var map = new google.maps.Map(document.getElementById("map"), mapOptions);
-
-    var marker = new google.maps.Marker({
-        position: ipLatlng,
+    new google.maps.Marker({
+        position: position,
         map: map,
-        title: ip
+        title: ip,
     });
 };

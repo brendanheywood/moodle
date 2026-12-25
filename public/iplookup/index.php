@@ -172,11 +172,10 @@ if ($showmap && empty($CFG->googlemapkey3)) {
         'https://maps.googleapis.com/maps/api/js',
         [
             'key' => $CFG->googlemapkey3,
-            'sensor' => 'false',
+            'language' => \core\lang::to_bcp47(current_language()),
         ]
     ));
-    $module = ['name' => 'core_iplookup', 'fullpath' => '/iplookup/module.js'];
-    $PAGE->requires->js_init_call('M.core_iplookup.init3', [$location->latitude, $location->longitude, $ip], true, $module);
+    $PAGE->requires->js_call_amd('core/iplookup_map', 'init', [$location->latitude, $location->longitude, $ip]);
     $map = "<div id='map' style='$mapdim'></div>";
 }
 
