@@ -26,14 +26,12 @@
     * filesize - Size of the file,
     * contenthash - File content hash,
     * contenttype - Type of uploaded file,
-    * author - User that uploaded the file,
-    * ipaddress - IP address the file was uploaded from,
-    * geoinfo - Geo information about IP address,
     * referer - The referring page,
+    * refererurl - The referring page as a web address to link to, empty when it should not be a link,
+    * iplookupdetails - HTML table of the user that uploaded the file, the site, and the IP address and estimated location the file was uploaded from,
     * identityproviders - List of identiy providers,
     * date - Date of upload
     * notice - Notice returned from the scanning engine
-    * additionalinfo - Any additional information from the scanning engine
 
     Example context (json):
     {
@@ -44,19 +42,21 @@
         "filesize": 100,
         "contenthash": "3395856ce81f2b7382dee72602f798b642f14140",
         "contenttype": "text/plain",
-        "author": "Example User (exampleuser)",
-        "ipaddress": "192.168.0.1",
-        "geoinfo": "Brisbane, Australia",
         "referer": "http://example.moodle/user/files.php",
+        "refererurl": "http://example.moodle/user/files.php",
+        "iplookupdetails": "<table><tr><th>IP address</th><td>192.168.0.1</td></tr></table>",
         "date": "28/05/20, 11:19",
-        "notice": "Clamav scanning has tried 1 time(s). ClamAV has failed to run.",
-        "additionalinfo": "Here is the output from ClamAV: /tmp/phpElIcr2: Not a regular file ERROR"
+        "notice": "Clamav scanning has tried 1 time(s). ClamAV has failed to run."
     }
 }}
 
 <div>
 <b>{{header}}</b>
     <div>
+        <br>
+        <p><b>{{#str}} emailadditionalinfo, antivirus {{/str}}</b></p>
+        <pre>{{notice}}</pre>
+        <br>
         <p><b>{{#str}} emailreport, antivirus {{/str}}</b><a href={{report}}>{{report}}</a></p>
         <p><b>{{#str}} emailscanner, antivirus {{/str}}</b>{{scanner}}</p>
         <br>
@@ -65,16 +65,8 @@
         <p><b>{{#str}} emailcontenthash, antivirus {{/str}}</b>{{contenthash}}</p>
         <p><b>{{#str}} emailcontenttype, antivirus {{/str}}</b>{{contenttype}}</p>
         <p><b>{{#str}} emaildate, antivirus {{/str}}</b>{{date}}</p>
+        <p><b>{{#str}} emailreferer, antivirus {{/str}}</b>{{#refererurl}}<a href="{{refererurl}}">{{referer}}</a>{{/refererurl}}{{^refererurl}}{{referer}}{{/refererurl}}</p>
         <br>
-        <p><b>{{#str}} emailauthor, antivirus {{/str}}</b>{{author}}</p>
-        <p><b>{{#str}} emailipaddress, antivirus {{/str}}</b>{{ipaddress}}</p>
-        <p><b>{{#str}} emailgeoinfo, antivirus {{/str}}</b>{{geoinfo}}</p>
-        <p><b>{{#str}} emailreferer, antivirus {{/str}}</b><a href={{referer}}>{{referer}}</a></p>
-    </div>
-    <div>
-        <br>
-        <pre>{{notice}}</pre>
-        <br>
-        <p><b>{{#str}} emailadditionalinfo, antivirus {{/str}} </b></p>
+        {{{iplookupdetails}}}
     </div>
 </div>

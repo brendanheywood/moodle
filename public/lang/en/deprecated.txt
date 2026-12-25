@@ -120,3 +120,6 @@ homeheader,core
 revokedapitoken,core_error
 deletecheckfull,core
 completion_manual:aria:markdone,core_course
+emailauthor,antivirus
+emailgeoinfo,antivirus
+emailipaddress,antivirus

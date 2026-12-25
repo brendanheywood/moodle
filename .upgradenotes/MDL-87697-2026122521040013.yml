@@ -1,0 +1,9 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The antivirus infected file email now shows the site, IP address and
+        estimated location of the request in the same table as other emails.
+        The lang strings `emailauthor`, `emailgeoinfo` and `emailipaddress` in
+        the `antivirus` component have been deprecated.
+      type: improved

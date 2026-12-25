@@ -25,7 +25,6 @@
 namespace core\antivirus;
 
 defined('MOODLE_INTERNAL') || die();
-require_once($CFG->dirroot . '/iplookup/lib.php');
 
 /**
  * Base abstract antivirus scanner class.
@@ -212,12 +211,20 @@ abstract class scanner {
             $content->contenttype = $unknown;
         }
 
-        $content->author = \core_user::is_real_user($USER->id) ? fullname($USER) . " ($USER->username)" : $unknown;
-        $content->ipaddress = getremoteaddr();
-        $geoinfo = iplookup_find_location(getremoteaddr());
-        $content->geoinfo = $geoinfo['city'] . ', ' . $geoinfo['country'];
+        $content->referer = $unknown;
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        if ($referer !== '') {
+            $content->referer = $referer;
+            // The referer is sent by the browser, so only link it when it is a web address.
+            $content->refererurl = preg_match('#^https?://#i', $referer) ? (new \moodle_url($referer))->out(false) : '';
+        }
+        $uploader = \core_user::is_real_user($USER->id) ? [
+            get_string('username') => $USER->username,
+            get_string('email') => $USER->email,
+        ] : [get_string('username') => $unknown];
+        $details = \core\iplookup\lookup::get_details_html(getremoteaddr(), $uploader);
+        $content->iplookupdetails = \html_writer::tag('p', get_string('requestdetails')) . $details;
         $content->date = userdate(time(), get_string('strftimedatetimeshort'));
-        $content->referer = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : $unknown;
         $content->notice = $notice;
         $report = new \moodle_url('/report/infectedfiles/index.php');
         $content->report = $report->out();
