@@ -1,0 +1,88 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace core\iplookup;
+
+/**
+ * Tests for the IP lookup.
+ *
+ * @package    core
+ * @category   test
+ * @author     Brendan Heywood <brendan@catalyst-au.net>
+ * @copyright  2026 Catalyst IT
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(lookup::class)]
+final class lookup_test extends \advanced_testcase {
+    #[\Override]
+    public static function setUpBeforeClass(): void {
+        global $CFG;
+        parent::setUpBeforeClass();
+        require_once("{$CFG->libdir}/filelib.php");
+    }
+
+    /**
+     * Test that the default provider is used when nothing else is configured.
+     */
+    public function test_default_provider(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->geoip2file = "$CFG->dirroot/lib/tests/fixtures/iplookup/GeoIP2-City-Test.mmdb";
+
+        $location = lookup::find('81.2.69.142', 'en');
+        $this->assertSame('London, England, United Kingdom', $location->get_display_name());
+    }
+
+    /**
+     * Test the details HTML has the IP, location and optional device.
+     */
+    public function test_get_details_html(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->geoip2file = "$CFG->dirroot/lib/tests/fixtures/iplookup/GeoIP2-City-Test.mmdb";
+
+        $html = lookup::get_details_html('81.2.69.142');
+        $this->assertStringContainsString('81.2.69.142', $html);
+        $this->assertStringContainsString('Estimated location', $html);
+        $this->assertStringContainsString('London, England, United Kingdom', $html);
+        $this->assertStringNotContainsString('Device', $html);
+        $this->assertStringContainsString('<a href="' . $CFG->wwwroot . '/">', $html);
+
+        $html = lookup::get_details_html('81.2.69.142', ['Device' => 'My <b>Browser</b>', 'Empty' => ' ']);
+        $this->assertStringContainsString('Device', $html);
+        $this->assertStringContainsString('My &lt;b&gt;Browser&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('Empty', $html);
+
+        $html = lookup::get_details_html('81.2.69.142', ['Site' => new \moodle_url('/')]);
+        $this->assertStringContainsString('<a href="' . $CFG->wwwroot . '/">', $html);
+
+        // A failed lookup still shows the IP address, with an unknown location.
+        $html = lookup::get_details_html('127.0.0.1');
+        $this->assertStringContainsString('127.0.0.1', $html);
+        $this->assertMatchesRegularExpression('/Estimated location.*?<td>Unknown<\/td>/s', $html);
+    }
+
+    /**
+     * Test that the language defaults to the current language.
+     */
+    public function test_default_language(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->geoip2file = "$CFG->dirroot/lib/tests/fixtures/iplookup/GeoIP2-City-Test.mmdb";
+
+        $this->assertEquals(lookup::find('81.2.69.142', current_language()), lookup::find('81.2.69.142'));
+    }
+}

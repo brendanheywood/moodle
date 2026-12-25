@@ -28,89 +28,28 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Returns location information
+ *
  * @param string $ip
  * @return array
+ * @deprecated since Moodle 6.0 MDL-87697 - use \core\iplookup\lookup::find() instead.
  */
+#[\core\attribute\deprecated('\core\iplookup\lookup::find()', since: '6.0', mdl: 'MDL-87697')]
 function iplookup_find_location($ip) {
-    global $CFG;
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
 
-    $info = array('city'=>null, 'country'=>null, 'longitude'=>null, 'latitude'=>null, 'error'=>null, 'note'=>'',  'title'=>array());
+    $location = \core\iplookup\lookup::find($ip);
 
-    if (!empty($CFG->geoip2file) and file_exists($CFG->geoip2file)) {
-        $reader = new GeoIp2\Database\Reader($CFG->geoip2file);
-        try {
-            $record = $reader->city($ip);
-        } catch (GeoIp2\Exception\GeoIp2Exception $e) {
-            $record = null;
-        }
-
-        if (empty($record)) {
-            $info['error'] = get_string('iplookupfailed', 'error', $ip);
-            return $info;
-        }
-
-        $info['city'] = core_text::convert($record->city->name, 'iso-8859-1', 'utf-8');
-        $info['title'][] = $info['city'];
-
-        $countrycode = $record->country->isoCode;
-        $countries = get_string_manager()->get_list_of_countries(true);
-        if (isset($countries[$countrycode])) {
-            // Prefer our localized country names.
-            $info['country'] = $countries[$countrycode];
-        } else {
-            $info['country'] = $record->country->names['en'];
-        }
-        $info['title'][] = $info['country'];
-
-        $info['longitude'] = $record->location->longitude;
-        $info['latitude'] = $record->location->latitude;
-        $info['note'] = get_string('iplookupmaxmindnote', 'admin');
-
-        return $info;
-
-    } else if (!empty($CFG->geopluginapikey)) {
-        require_once($CFG->libdir.'/filelib.php');
-
-        if (strpos($ip, ':') !== false) {
-            // IPv6 is not supported by geoplugin.net.
-            $info['error'] = get_string('invalidipformat', 'error');
-            return $info;
-        }
-
-        $requesturl = new moodle_url('https://api.geoplugin.com', ['ip' => $ip, 'auth' => $CFG->geopluginapikey]);
-        $response = download_file_content($requesturl->out(false), null, null, true);
-        if ($response->response_code != 200) {
-            $info['error'] = get_string('cannotgeoplugin', 'error');
-            return $info;
-        }
-        $ipdata = json_decode($response->results, true);
-        if (!is_array($ipdata)) {
-            $info['error'] = get_string('cannotgeoplugin', 'error');
-            return $info;
-        }
-        $info['latitude'] = (float)$ipdata['geoplugin_latitude'];
-        $info['longitude'] = (float)$ipdata['geoplugin_longitude'];
-        $info['city'] = s($ipdata['geoplugin_city']);
-        $info['accuracyRadius'] = (int)$ipdata['geoplugin_locationAccuracyRadius']; // Unit is in Miles.
-
-        $countrycode = $ipdata['geoplugin_countryCode'];
-        $countries = get_string_manager()->get_list_of_countries(true);
-        if (isset($countries[$countrycode])) {
-            // prefer our localized country names
-            $info['country'] = $countries[$countrycode];
-        } else {
-            $info['country'] = s($ipdata['geoplugin_countryName']);
-        }
-
-        $info['note'] = get_string('iplookupgeoplugin', 'admin');
-
-        $info['title'][] = $info['city'];
-        $info['title'][] = $info['country'];
-
-        return $info;
+    $info = [
+        'city' => $location->city,
+        'country' => $location->country,
+        'longitude' => $location->longitude,
+        'latitude' => $location->latitude,
+        'error' => $location->error,
+        'note' => $location->note,
+        'title' => $location->has_error() ? [] : [$location->city, $location->country],
+    ];
+    if ($location->accuracyradius !== null) {
+        $info['accuracyRadius'] = $location->accuracyradius;
     }
-
-    $info['error'] = get_string('iplookupfailed', 'error', $ip);
     return $info;
-
 }

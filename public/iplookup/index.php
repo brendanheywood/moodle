@@ -17,7 +17,7 @@
 /**
  * Displays IP address on map.
  *
- * This script is not compatible with IPv6.
+ * This script is compatible with IPv4 and IPv6.
  *
  * @package    core_iplookup
  * @copyright  2008 Petr Skoda (http://skodak.org)
@@ -25,7 +25,6 @@
  */
 
 require('../config.php');
-require_once('lib.php');
 
 require_login(0, false);
 if (isguestuser()) {
@@ -39,15 +38,13 @@ $width = optional_param('width', 0, PARAM_INT);
 $height = optional_param('height', 0, PARAM_INT);
 $ispopup = optional_param('popup', 0, PARAM_INT);
 
-if (isset($CFG->iplookup)) {
-    // Clean up of old settings.
-    set_config('iplookup', NULL);
+$urlparams = [];
+if (!empty($ip)) {
+    $urlparams['ip'] = $ip;
 }
-
-$urlparams = [
-    'id' => $ip,
-    'user' => $user,
-];
+if (!empty($user)) {
+    $urlparams['user'] = $user;
+}
 
 // Params width and height are set, we assume to have a popup.
 if ($width > 0 && $height > 0) {
@@ -55,7 +52,7 @@ if ($width > 0 && $height > 0) {
     $urlparams['height'] = $height;
     $ispopup = 1;
 } else if ($ispopup === 1) {  // Param popup was set, then we know that we want a popup.
-    $urlparams['ispopup'] = 1;
+    $urlparams['popup'] = 1;
 }
 // Set the page layout accordingly.
 if ($ispopup) {
@@ -65,86 +62,81 @@ if ($ispopup) {
 }
 
 $PAGE->set_url('/iplookup/index.php', $urlparams);
-$PAGE->set_context(context_system::instance());
 
-$info = array($ip);
-$note = array();
-
-if (cleanremoteaddr($ip) === false) {
+if (!\core\ip_utils::is_ip_address($ip)) {
     throw new \moodle_exception('invalidipformat', 'error');
 }
 
-if (!ip_is_public($ip)) {
-    throw new \moodle_exception('iplookupprivate', 'error');
-}
-
-$info = iplookup_find_location($ip);
-
-if ($info['error']) {
-    // Can not display.
-    notice($info['error']);
-}
-
-if ($user) {
-    if ($user = $DB->get_record('user', array('id'=>$user, 'deleted'=>0))) {
-        // note: better not show full names to everybody
-        if (has_capability('moodle/user:viewdetails', context_user::instance($user->id))) {
-            array_unshift($info['title'], fullname($user));
-        }
-    }
-}
+$location = \core\iplookup\lookup::find($ip);
 
 $title = $ip;
-foreach ($info['title'] as $component) {
+$PAGE->set_context(context_system::instance());
+if ($user) {
+    $user = $DB->get_record('user', ['id' => $user, 'deleted' => 0]);
+    // Better not show full names to everybody.
+    if ($user && has_capability('moodle/user:viewdetails', context_user::instance($user->id))) {
+        $title .= ' - ' . fullname($user);
+    }
+}
+foreach ([$location->city, $location->country] as $component) {
     if (!empty(trim($component))) {
         $title .= ' - ' . $component;
     }
 }
-$PAGE->set_title(get_string('iplookup', 'admin').': '.$title);
+$PAGE->set_title(get_string('iplookup', 'admin') . ': ' . $title);
 $PAGE->set_heading($title);
 echo $OUTPUT->header();
 
-// The map dimension is here as big as the popup/page is, so max with and at least 360px height.
-if ($ispopup) {
-    echo '<h1 class="iplookup h2">' . htmlspecialchars($title, ENT_QUOTES | ENT_HTML401 | ENT_SUBSTITUTE) . '</h1>';
-    $mapdim = 'width: '
-        . (($width > 0) ? $width . 'px' : '100%')
-        . '; height: '
-        . (($height > 0) ? $height . 'px;' : '100%; min-height:360px;');
-} else {
-    $mapdim = 'width:100%; height:100%;min-height:360px';
+if ($location->has_error()) {
+    echo $OUTPUT->notification($location->error);
 }
 
-if (empty($CFG->googlemapkey3)) { // No Google API key is set, we use OSM.
+$showmap = $location->has_coordinates();
+$map = '';
 
+// The map dimension is here as big as the popup/page is, so max width and at least 400px height.
+if ($ispopup) {
+    $mapdim = 'width: ' . (($width > 0) ? $width . 'px' : '100%')
+        . '; height: ' . (($height > 0) ? $height . 'px; ' : '100%; min-height: 400px;');
+} else {
+    $mapdim = 'width: 100%; height: 100%; min-height: 400px';
+}
+
+// Without coordinates there is nothing to show on a map.
+if ($showmap && empty($CFG->googlemapkey3)) {
+    // If no Google API key is set then we use OpenStreetMap.
     // Have a fixed zoom factor to calculate corners of the map.
-    $fkt = 4;
-    $bboxleft = $info['longitude'] - $fkt;
-    $bboxbottom = $info['latitude'] - $fkt;
-    $bboxright = $info['longitude'] + $fkt;
-    $bboxtop = $info['latitude'] + $fkt;
+    $fkt = 10;
+    $bboxl = $location->longitude - $fkt;
+    $bboxr = $location->longitude + $fkt;
+    $bboxb = $location->latitude - $fkt;
+    $bboxt = $location->latitude + $fkt;
 
-    echo '<div id="map" style="' . $mapdim . '">'
-        . '<object data="https://www.openstreetmap.org/export/embed.html?bbox='
-        . $bboxleft . '%2C' . $bboxbottom . '%2C' . $bboxright . '%2C' . $bboxtop
-        . '&layer=mapnik&marker=' . $info['latitude']  . '%2C' . $info['longitude'] . '" style="' . $mapdim . '"></object>'
-        . '</div>'
-        . '<div id="note">' . $info['note'] . '</div>';
-
-
-} else { // Google API key is set, then use Google Maps.
+    $url = (new moodle_url('https://www.openstreetmap.org/export/embed.html', [
+        'bbox' => "$bboxl,$bboxb,$bboxr,$bboxt",
+        'layer' => "mapnik",
+        'marker' => "{$location->latitude},{$location->longitude}",
+    ]))->out();
+    $map = "<div id='map' style='$mapdim'><object data='$url' style='$mapdim'></object></div>";
+} else if ($showmap) {
+    // Google API key is set, then use Google Maps.
     $PAGE->requires->js(new moodle_url(
         'https://maps.googleapis.com/maps/api/js',
         [
             'key' => $CFG->googlemapkey3,
-            'sensor' => 'false'
+            'sensor' => 'false',
         ]
     ));
-    $module = array('name'=>'core_iplookup', 'fullpath'=>'/iplookup/module.js');
-    $PAGE->requires->js_init_call('M.core_iplookup.init3', [$info['latitude'], $info['longitude'], $ip], true, $module);
-
-    echo '<div id="map" style="' . $mapdim . '"></div>';
-    echo '<div id="note">'.$info['note'].'</div>';
+    $module = ['name' => 'core_iplookup', 'fullpath' => '/iplookup/module.js'];
+    $PAGE->requires->js_init_call('M.core_iplookup.init3', [$location->latitude, $location->longitude, $ip], true, $module);
+    $map = "<div id='map' style='$mapdim'></div>";
 }
+
+echo $OUTPUT->render_from_template('core/iplookup', [
+    'ip' => $ip,
+    'info' => $location->export_for_template(),
+    'showmap' => $showmap,
+    'map' => $map,
+]);
 
 echo $OUTPUT->footer();

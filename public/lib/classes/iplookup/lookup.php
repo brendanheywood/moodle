@@ -1,0 +1,79 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace core\iplookup;
+
+/**
+ * Finds the estimated location of an IP address.
+ *
+ * The lookup is done by the default provider, {@see default_provider}.
+ *
+ * @package    core
+ * @subpackage iplookup
+ * @author     Brendan Heywood <brendan@catalyst-au.net>
+ * @copyright  2026 Catalyst IT
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class lookup {
+    /**
+     * Find the location of an IP address.
+     *
+     * Failures, including invalid and private addresses, are returned in the location rather than thrown.
+     *
+     * @param string $ip The IP address.
+     * @param string $lang The language for place names where available, defaults to the current language.
+     * @return location
+     */
+    public static function find(string $ip, string $lang = ''): location {
+        if ($lang === '') {
+            $lang = current_language();
+        }
+
+        return (new default_provider())->find($ip, $lang);
+    }
+
+    /**
+     * Get the IP address and its estimated location as HTML, the same details as on the IP lookup page.
+     *
+     * Suitable for HTML emails, where it can be converted to text with html_to_text() when needed.
+     * A failed lookup shows only the IP address and metadata.
+     *
+     * @param string $ip The IP address.
+     * @param array $metadata Optional extra details to show first, as plain text values, or a moodle_url
+     *      to show a link, indexed by their label, for example the username, time or device. Empty values are skipped.
+     * @param bool $showsite Whether to show the site name and link after the metadata.
+     * @return string HTML
+     */
+    public static function get_details_html(string $ip, array $metadata = [], bool $showsite = true): string {
+        global $CFG, $OUTPUT;
+
+        $metadata = array_filter($metadata, fn($value) => $value instanceof \moodle_url || trim((string) $value) !== '');
+        return $OUTPUT->render_from_template('core/iplookup_details', [
+            'site' => $showsite ? ['name' => format_string(get_site()->fullname), 'url' => $CFG->wwwroot . '/'] : null,
+            'ip' => $ip,
+            'info' => self::find($ip)->export_for_template(),
+            'metadata' => array_values(array_map(
+                fn($label, $value) => [
+                    'label' => $label,
+                    'value' => $value instanceof \moodle_url ? $value->out(false) : $value,
+                    'url' => $value instanceof \moodle_url ? $value->out(false) : null,
+                ],
+                array_keys($metadata),
+                $metadata,
+            )),
+        ]);
+    }
+}

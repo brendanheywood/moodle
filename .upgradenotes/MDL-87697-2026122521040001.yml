@@ -1,0 +1,11 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The `iplookup_find_location()` function has been deprecated. Use
+        `\core\iplookup\lookup::find()` instead, which returns a
+        `\core\iplookup\location` object with `city`, `region`, `country`,
+        `countrycode`, coordinates and `error` properties. Place names can be
+        requested in a given language, and invalid or private IP addresses
+        return an error without attempting a lookup.
+      type: deprecated

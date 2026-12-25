@@ -1,0 +1,61 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template core/iplookup
+
+    Template for the location results of an IP address lookup.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * ip The IP address that was looked up.
+    * info The exported \core\iplookup\location. Nothing is shown if it has an error.
+    * map HTML for the map.
+    * showmap Whether to show the map.
+
+    Example context (json):
+    {
+        "ip": "1.127.48.35",
+        "info": {
+            "city": "Perth",
+            "region": "Perth",
+            "country": "Australia",
+            "longitude": 150.8974,
+            "latitude": -33.9328,
+            "hascoordinates": true,
+            "displayname": "Perth, Australia",
+            "note": "A note"
+        },
+        "map": "html for map",
+        "showmap": true
+    }
+}}
+{{^info.error}}
+{{> core/iplookup_details}}
+{{#showmap}}
+    {{{map}}}
+{{/showmap}}
+{{#info.note}}
+    <small class="text-muted">
+        {{{info.note}}}
+    </small>
+{{/info.note}}
+{{/info.error}}

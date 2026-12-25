@@ -1,0 +1,9 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        Added `\core\iplookup\lookup::get_details_html()`, which returns the
+        IP address and its estimated location as HTML, the same details as
+        shown on the IP lookup page, followed by optional extra label and
+        value rows. This is suitable for notification emails.
+      type: improved

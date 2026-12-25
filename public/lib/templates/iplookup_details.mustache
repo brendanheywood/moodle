@@ -1,0 +1,80 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template core/iplookup_details
+
+    Template for the details of an IP address lookup, as a table of the address, the estimated location and
+    optionally extra metadata first. Also used to build HTML emails, so it must not depend on any page styling or JS.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * site The site name and url, shown after the metadata when provided.
+    * ip The IP address that was looked up.
+    * info The exported \core\iplookup\location. The estimated location shows as unknown when there is no name, and the coordinates are not shown if it has an error.
+    * metadata Optional list of extra label and value pairs, with an optional url to show the value as a link to show first, before the IP address.
+
+    Example context (json):
+    {
+        "site": {"name": "Example site", "url": "https://example.com/"},
+        "ip": "1.127.48.35",
+        "info": {
+            "city": "Perth",
+            "region": "Perth",
+            "country": "Australia",
+            "longitude": 150.8974,
+            "latitude": -33.9328,
+            "hascoordinates": true,
+            "displayname": "Perth, Australia"
+        },
+        "metadata": [{"label": "Device", "value": "Mozilla/5.0"}]
+    }
+}}
+<table class="table table-hover table-sm w-auto">
+    {{#metadata}}
+    <tr>
+        <th scope="row" style="text-align: left;">{{label}}</th>
+        <td>{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</td>
+    </tr>
+    {{/metadata}}
+    {{#site}}
+    <tr>
+        <th scope="row" style="text-align: left;">{{#str}} site, core {{/str}}</th>
+        <td>{{name}} (<a href="{{url}}">{{url}}</a>)</td>
+    </tr>
+    {{/site}}
+    <tr>
+        <th scope="row" style="text-align: left;">{{#str}} ip_address, core {{/str}}</th>
+        <td>{{ip}}</td>
+    </tr>
+    <tr>
+        <th scope="row" style="text-align: left;">{{#str}} estimatedlocation, core {{/str}}</th>
+        <td>{{#info.error}}{{#str}} unknownlocation, core {{/str}}{{/info.error}}{{^info.error}}{{#info.displayname}}{{info.displayname}}{{/info.displayname}}{{^info.displayname}}{{#str}} unknownlocation, core {{/str}}{{/info.displayname}}{{/info.error}}</td>
+    </tr>
+    {{^info.error}}
+    {{#info.hascoordinates}}
+    <tr>
+        <th scope="row" style="text-align: left;">{{#str}} geolocation, core {{/str}}</th>
+        <td>{{info.latitude}}, {{info.longitude}}</td>
+    </tr>
+    {{/info.hascoordinates}}
+    {{/info.error}}
+</table>
