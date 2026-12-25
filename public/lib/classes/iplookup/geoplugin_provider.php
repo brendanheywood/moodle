@@ -19,6 +19,8 @@ namespace core\iplookup;
 /**
  * Finds locations using geoPlugin, with the API key set in $CFG->geopluginapikey.
  *
+ * As each lookup is an external request, successful lookups are cached.
+ *
  * @package    core
  * @subpackage iplookup
  * @author     Brendan Heywood <brendan@catalyst-au.net>
@@ -28,6 +30,30 @@ namespace core\iplookup;
 final class geoplugin_provider implements provider {
     #[\Override]
     public function find(string $ip, string $lang): location {
+        $cache = \cache::make('core', 'iplookup');
+        // Simple cache keys only allow letters, numbers and underscores, so replace the dots and colons of the IP.
+        $key = preg_replace('/\W/', '_', "geoplugin_{$lang}_{$ip}");
+        $location = $cache->get($key);
+        if ($location instanceof location) {
+            return $location;
+        }
+
+        $location = $this->request($ip);
+
+        // Failures are not cached, so a temporary problem with the service is retried.
+        if (!$location->has_error()) {
+            $cache->set($key, $location);
+        }
+        return $location;
+    }
+
+    /**
+     * Requests the location of an IP address from geoPlugin.
+     *
+     * @param string $ip
+     * @return location
+     */
+    private function request(string $ip): location {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
 

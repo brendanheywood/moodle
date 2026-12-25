@@ -66,4 +66,19 @@ final class default_provider_test extends \advanced_testcase {
         $location = (new default_provider())->find('8.8.8.8', 'en');
         $this->assertEquals(get_string('iplookupfailed', 'error', '8.8.8.8'), $location->error);
     }
+
+    /**
+     * Test that GeoIP2 lookups are not cached, as reading the local file is cheap.
+     */
+    public function test_geoip2_lookups_are_not_cached(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setup_geoip2file();
+        $cache = \cache::make('core', 'iplookup');
+
+        $location = (new default_provider())->find('81.2.69.142', 'en');
+        $this->assertFalse($location->has_error());
+        $this->assertFalse($cache->get('geoip2_en_81_2_69_142'));
+        $this->assertFalse($cache->get('geoplugin_en_81_2_69_142'));
+    }
 }

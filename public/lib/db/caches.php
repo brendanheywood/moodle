@@ -658,4 +658,14 @@ $definitions = array(
         'staticacceleration' => true,
         'staticaccelerationsize' => 1,
     ],
+
+    // Stores the location found for an IP address, to avoid repeated database lookups or external requests.
+    'iplookup' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => false,
+        'staticacceleration' => true,
+        'staticaccelerationsize' => 10,
+        'ttl' => 30 * DAYSECS,
+    ],
 );

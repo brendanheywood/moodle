@@ -1,0 +1,11 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        Added an `iplookup` cache for the estimated location of an IP address.
+        The geoPlugin provider uses it to cache successful lookups for 30 days,
+        as each one is a remote request. Providers that read local data, such
+        as GeoIP2, do not use it. Custom providers, or plugins which implement
+        the `\core\iplookup\hook\find_location` hook, should use this cache if
+        their lookups are not cheap.
+      type: improved

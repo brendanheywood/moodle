@@ -185,4 +185,35 @@ final class geoplugin_provider_test extends \advanced_testcase {
 
         $this->assertTrue($location->has_error());
     }
+
+    /**
+     * Test that successful lookups are cached, and failures are not.
+     */
+    public function test_lookups_are_cached(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->geopluginapikey = 'testkey';
+        $cache = \cache::make('core', 'iplookup');
+        $key = 'geoplugin_en_81_2_69_142';
+
+        \curl::mock_response(json_encode([
+            'geoplugin_countryName' => 'United Kingdom',
+            'geoplugin_countryCode' => 'GB',
+            'geoplugin_city' => 'London',
+            'geoplugin_longitude' => -0.0931,
+            'geoplugin_latitude' => 51.5142,
+        ]));
+        $this->assertFalse($cache->get($key));
+        $location = (new geoplugin_provider())->find('81.2.69.142', 'en');
+        $this->assertFalse($location->has_error());
+        $this->assertEquals($location, $cache->get($key));
+
+        // A second lookup is served from the cache, so the next mocked response is not used.
+        \curl::mock_response('{}');
+        $this->assertEquals($location, (new geoplugin_provider())->find('81.2.69.142', 'en'));
+
+        // A failure is not cached.
+        $this->assertTrue((new geoplugin_provider())->find('8.8.8.8', 'en')->has_error());
+        $this->assertFalse($cache->get('geoplugin_en_8_8_8_8'));
+    }
 }
