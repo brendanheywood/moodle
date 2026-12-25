@@ -1,0 +1,8 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The source of IP address locations can now be replaced by setting
+        `$CFG->iplookupprovider` in `config.php` to a class implementing
+        `\core\iplookup\provider`.
+      type: improved

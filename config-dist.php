@@ -1358,6 +1358,16 @@ $CFG->admin = 'admin';
 //      ];
 //
 //=========================================================================
+// 22. IP ADDRESS LOOKUP
+//=========================================================================
+// By default the estimated location of an IP address is looked up using the MaxMind GeoIP2 database
+// or geoPlugin, as set in the IP address lookup admin settings.
+// To use another source of locations set the following to the name of an autoloaded class that
+// implements \core\iplookup\provider:
+//
+//      $CFG->iplookupprovider = '\\local_myiplookup\\provider';
+//
+//=========================================================================
 // ALL DONE!  To continue installation, visit your main page with a browser
 //=========================================================================
 

@@ -85,4 +85,43 @@ final class lookup_test extends \advanced_testcase {
 
         $this->assertEquals(lookup::find('81.2.69.142', current_language()), lookup::find('81.2.69.142'));
     }
+
+    /**
+     * Test that the provider can be replaced in config.php.
+     */
+    public function test_configured_provider(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        require_once("{$CFG->dirroot}/lib/tests/fixtures/iplookup/test_provider.php");
+
+        $CFG->iplookupprovider = test_provider::class;
+        $location = lookup::find('8.8.8.8', 'fr');
+        $this->assertSame('Testville, Testland (fr)', $location->get_display_name());
+    }
+
+    /**
+     * Test that a provider class that does not exist is reported clearly.
+     */
+    public function test_configured_provider_missing_class(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $CFG->iplookupprovider = '\\not\\a\\class';
+        $this->expectException(\coding_exception::class);
+        $this->expectExceptionMessage('not an existing class');
+        lookup::find('8.8.8.8');
+    }
+
+    /**
+     * Test that a class that is not a provider is reported clearly.
+     */
+    public function test_configured_provider_wrong_class(): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $CFG->iplookupprovider = \stdClass::class;
+        $this->expectException(\coding_exception::class);
+        $this->expectExceptionMessage('does not implement ' . provider::class);
+        lookup::find('8.8.8.8');
+    }
 }

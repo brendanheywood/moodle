@@ -19,7 +19,8 @@ namespace core\iplookup;
 /**
  * Finds the estimated location of an IP address.
  *
- * The lookup is done by the default provider, {@see default_provider}.
+ * The lookup is done by the default provider, {@see default_provider}, unless $CFG->iplookupprovider in config.php
+ * is set to the name of another class implementing {@see provider}.
  *
  * @package    core
  * @subpackage iplookup
@@ -36,13 +37,26 @@ final class lookup {
      * @param string $ip The IP address.
      * @param string $lang The language for place names where available, defaults to the current language.
      * @return location
+     * @throws \coding_exception if the configured provider is not a class implementing the provider interface.
      */
     public static function find(string $ip, string $lang = ''): location {
+        global $CFG;
+
         if ($lang === '') {
             $lang = current_language();
         }
 
-        return (new default_provider())->find($ip, $lang);
+        $class = !empty($CFG->iplookupprovider) ? $CFG->iplookupprovider : default_provider::class;
+        if (!class_exists($class)) {
+            throw new \coding_exception("\$CFG->iplookupprovider in config.php is set to $class, which is not an existing class");
+        }
+        if (!is_a($class, provider::class, true)) {
+            throw new \coding_exception(
+                "\$CFG->iplookupprovider in config.php is set to $class, which does not implement " . provider::class
+            );
+        }
+
+        return (new $class())->find($ip, $lang);
     }
 
     /**
