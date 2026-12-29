@@ -104,4 +104,69 @@ class lang {
 
         return null;
     }
+
+    /**
+     * Find the key matching a Moodle language code in a list of keys that use BCP 47 style language tags.
+     *
+     * Moodle codes are lowercase with underscores, such as 'pt_br', whereas external data such as GeoIP2
+     * place names and the Accept-Language header use BCP 47 tags (https://www.rfc-editor.org/info/bcp47),
+     * such as 'pt-BR'. Matching ignores case and treats '-' and '_' the same, trying an exact match first
+     * and then the base language, e.g. 'en_au' matches 'en'.
+     *
+     * Only simple language and region tags are handled. Script subtags (e.g. 'zh-Hant-TW') are not matched,
+     * and Moodle variant packs (e.g. 'de_du') only match their base language, e.g. 'de'.
+     *
+     * @param string $lang A Moodle language code, e.g. 'pt_br'.
+     * @param string[] $keys The available keys, e.g. ['en', 'pt-BR'].
+     * @return string|null The matching key exactly as given in $keys, or null if there is no match.
+     */
+    public static function match_key_from_lang(string $lang, array $keys): ?string {
+        $normalised = [];
+        foreach ($keys as $key) {
+            $normalised[strtolower(str_replace('-', '_', (string) $key))] ??= $key;
+        }
+
+        $lang = strtolower(str_replace('-', '_', $lang));
+        foreach ([$lang, explode('_', $lang, 2)[0]] as $candidate) {
+            if (isset($normalised[$candidate])) {
+                return $normalised[$candidate];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Convert a Moodle language code to a BCP 47 language tag, for use by external services.
+     *
+     * Moodle codes are lowercase with underscores, such as 'pt_br', whereas BCP 47 tags
+     * (https://www.rfc-editor.org/info/bcp47) use hyphens and an uppercase region, such as 'pt-BR'.
+     *
+     * Moodle has many language packs that are not real locales, such as the variants 'de_du', 'de_comm' and
+     * 'de_kids'. Only a second part that is a real country code is kept as the region, so those variants
+     * become their base language, e.g. 'de'. The Serbian script packs 'sr_lt' and 'sr_cr' become 'sr-Latn'
+     * and 'sr-Cyrl'.
+     *
+     * The 'localecldr' string in langconfig is deliberately not used. It is the locale for formatting numbers and
+     * currencies, not a statement of the pack's language, and packs often leave it as an untranslated default.
+     *
+     * @param string $lang A Moodle language code, e.g. 'pt_br'.
+     * @return string The BCP 47 language tag, e.g. 'pt-BR'.
+     */
+    public static function to_bcp47(string $lang): string {
+        $parts = explode('_', strtolower(str_replace('-', '_', $lang)));
+        $language = $parts[0];
+
+        $scripts = ['sr_lt' => 'sr-Latn', 'sr_cr' => 'sr-Cyrl'];
+        if (isset($parts[1]) && isset($scripts["{$language}_{$parts[1]}"])) {
+            return $scripts["{$language}_{$parts[1]}"];
+        }
+
+        $region = strtoupper($parts[1] ?? '');
+        if ($region !== '' && isset(get_string_manager()->get_list_of_countries(true)[$region])) {
+            return "{$language}-{$region}";
+        }
+
+        return $language;
+    }
 }

@@ -1,0 +1,10 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        Added `\core\lang::match_key_from_lang()` to find the entry for a
+        Moodle language code in a list of BCP 47 style keys, and
+        `\core\lang::to_bcp47()` to convert a Moodle language code, such as
+        `pt_br`, to a BCP 47 language tag, such as `pt-BR`. Language packs
+        that are variants, such as `de_kids`, map to their base language.
+      type: improved

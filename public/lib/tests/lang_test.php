@@ -154,4 +154,68 @@ final class lang_test extends \advanced_testcase {
         testable_string_manager_for_current_language_tests::set_fake_list_of_installed_languages($installed);
         $this->assertSame($expected, lang::match_lang_from_browser_header($header));
     }
+
+    /**
+     * Test \core\lang::match_key_from_lang().
+     *
+     * @param string $lang Moodle language code
+     * @param string[] $keys available keys
+     * @param string|null $expected expected return value
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('match_key_from_lang_provider')]
+    public function test_match_key_from_lang(string $lang, array $keys, ?string $expected): void {
+        $this->assertSame($expected, lang::match_key_from_lang($lang, $keys));
+    }
+
+    /**
+     * Data provider for test_match_key_from_lang().
+     *
+     * @return array
+     */
+    public static function match_key_from_lang_provider(): array {
+        $keys = ['de', 'en', 'pt-BR', 'zh-CN'];
+        return [
+            'Exact' => ['en', $keys, 'en'],
+            'Underscore and case differences' => ['pt_br', $keys, 'pt-BR'],
+            'Region falls back to base' => ['en_au', $keys, 'en'],
+            'Variant pack falls back to base' => ['de_kids', $keys, 'de'],
+            'Exact beats base' => ['zh_cn', $keys, 'zh-CN'],
+            'Different region of a language with only a regional key' => ['zh_tw', $keys, null],
+            'Base language with only a regional key' => ['pt', $keys, null],
+            'No match' => ['ja', $keys, null],
+            'No keys' => ['en', [], null],
+        ];
+    }
+
+    /**
+     * Test \core\lang::to_bcp47().
+     *
+     * @param string $lang Moodle language code
+     * @param string $expected expected BCP 47 tag
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('to_bcp47_provider')]
+    public function test_to_bcp47(string $lang, string $expected): void {
+        $this->assertSame($expected, lang::to_bcp47($lang));
+    }
+
+    /**
+     * Data provider for test_to_bcp47().
+     *
+     * @return array
+     */
+    public static function to_bcp47_provider(): array {
+        return [
+            'Language only' => ['fr', 'fr'],
+            'Language and region' => ['pt_br', 'pt-BR'],
+            'Already a tag' => ['en-AU', 'en-AU'],
+            'Unexpected case' => ['ZH_cn', 'zh-CN'],
+            'Region of a language with a parent pack' => ['es_mx', 'es-MX'],
+            'Variant pack becomes its language' => ['de_du', 'de'],
+            'Longer variant pack becomes its language' => ['de_kids', 'de'],
+            'English variant pack becomes its language' => ['en_kids', 'en'],
+            'Variant that is not a region' => ['ca_valencia', 'ca'],
+            'Serbian Latin script' => ['sr_lt', 'sr-Latn'],
+            'Serbian Cyrillic script' => ['sr_cr', 'sr-Cyrl'],
+        ];
+    }
 }
