@@ -27,6 +27,7 @@ use core\exception\coding_exception;
  * - construct
  * - call create (or use the 3rd param to the constructor)
  * - call update or update_full() or update() repeatedly
+ * - call stop() if you need to finish early, before reaching 100%
  *
  * @copyright 2008 jamiesensei
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -58,6 +59,12 @@ class progress_bar implements renderable, templatable {
 
     /** @var bool Whether or not an error has occured */
     protected $haserrored = false;
+
+    /** @var string|null The last message set by an error */
+    protected $message = null;
+
+    /** @var bool Whether or not the bar has been stopped, after which it ignores updates */
+    protected $stopped = false;
 
     /**
      * Constructor
@@ -161,6 +168,10 @@ class progress_bar implements renderable, templatable {
                 'argument to the constructor) before you try updating the progress bar.');
         }
 
+        if ($this->stopped) {
+            return;
+        }
+
         $estimate = $this->estimate($percent);
 
         // Always do the first and last updates. Estimate would be null in the beginning and 0 at the end.
@@ -237,6 +248,7 @@ class progress_bar implements renderable, templatable {
      * Restart the progress bar.
      */
     public function restart() {
+        $this->stopped    = false;
         $this->percent    = 0;
         $this->lastupdate = 0;
         $this->timestart = 0;
@@ -276,6 +288,33 @@ class progress_bar implements renderable, templatable {
     }
 
     /**
+     * Stop the progress bar where it is, without pretending it reached 100%.
+     *
+     * Use this when the work ends early, so the bar is left at its current percentage with a final message.
+     * Any later updates are ignored until restart() is called.
+     *
+     * @param string $msg The final message to show.
+     */
+    public function stop(string $msg): void {
+        global $OUTPUT;
+
+        if (empty($this->timestart)) {
+            throw new coding_exception('You must call create() (or use the $autostart ' .
+                'argument to the constructor) before you try stopping the progress bar.');
+        }
+
+        if ($this->stopped) {
+            return;
+        }
+        $this->stopped = true;
+
+        if ($this->autoupdate) {
+            echo $OUTPUT->render_progress_bar_stop($this->idnumber, $this->percent, $msg);
+            flush();
+        }
+    }
+
+    /**
      * Set the error flag on the object
      *
      * @param bool $value
@@ -305,9 +344,10 @@ class progress_bar implements renderable, templatable {
 
         $this->haserrored = true;
         $this->message = $errormsg;
+        $this->stopped = true;
 
         if ($this->autoupdate) {
-            echo $OUTPUT->render_progress_bar_update($this->idnumber, $this->percent, $errormsg, '', true);
+            echo $OUTPUT->render_progress_bar_stop($this->idnumber, $this->percent, $errormsg, true);
             flush();
         }
     }

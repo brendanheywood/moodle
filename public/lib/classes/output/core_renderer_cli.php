@@ -117,11 +117,18 @@ class core_renderer_cli extends core_renderer {
      * @param  float $percent
      * @param  string $msg Message
      * @param  string $estimate time remaining message
-     * @param  bool $error (Unused in cli)
+     * @param  bool $error Was there an error? The bar is shown in red.
+     * @param  bool $stopped (Unused in cli)
      * @return string ascii fragment
      */
-    public function render_progress_bar_update(string $id, float $percent, string $msg, string $estimate,
-        bool $error = false): string {
+    public function render_progress_bar_update(
+        string $id,
+        float $percent,
+        string $msg,
+        string $estimate,
+        bool $error = false,
+        bool $stopped = false,
+    ): string {
         $size = 55; // The width of the progress bar in chars.
         $ascii = '';
 
@@ -129,7 +136,7 @@ class core_renderer_cli extends core_renderer {
         // to move the cursor and redraw the complete progress bar each time
         // it is updated.
         if (stream_isatty(STDOUT)) {
-            $colour = $percent == 100 ? 'green' : 'blue';
+            $colour = $error ? 'red' : ($percent == 100 ? 'green' : 'blue');
 
             $done = $percent * $size * 0.01;
             $whole = floor($done);
@@ -170,6 +177,31 @@ class core_renderer_cli extends core_renderer {
             $ascii .= sprintf("] %3.1f%%", $percent) . "\n$msg\n";
         }
         $this->progressmaximums[$id] += $delta;
+        return $ascii;
+    }
+
+    /**
+     * Renders a progress bar being stopped before it reached 100%.
+     *
+     * Note: This does not cleanly map to a renderable class and should
+     * never be used directly, use progress_bar::stop() instead.
+     *
+     * @param  string $id
+     * @param  float $percent The percentage the bar stopped at
+     * @param  string $msg Final message
+     * @param  bool $error Was the bar stopped by an error?
+     * @return string ascii fragment
+     */
+    public function render_progress_bar_stop(string $id, float $percent, string $msg, bool $error = false): string {
+        $ascii = $this->render_progress_bar_update($id, $percent, $msg, '', $error, true);
+
+        // On a terminal the redraw already shows the message, but when not rendering to one the bar is only
+        // closed by reaching 100%, so pad the unfilled part and close it here.
+        if (!stream_isatty(STDOUT) && $percent < 100) {
+            $size = 55; // The width of the progress bar in chars.
+            $ascii .= str_repeat(' ', $size - $this->progressmaximums[$id]);
+            $ascii .= sprintf("] %3.1f%%", $percent) . "\n$msg\n";
+        }
         return $ascii;
     }
 

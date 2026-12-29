@@ -1064,7 +1064,7 @@ function convert_object_to_string(obj, separator) {
 }
 
 // eslint-disable-next-line no-unused-vars
-function updateProgressBar(id, percent, msg, estimate, error) {
+function updateProgressBar(id, percent, msg, estimate, error, stopped) {
     var event,
         el = document.getElementById(id),
         eventData = {};
@@ -1077,6 +1077,7 @@ function updateProgressBar(id, percent, msg, estimate, error) {
     eventData.percent = percent;
     eventData.estimate = estimate;
     eventData.error = error;
+    eventData.stopped = stopped;
 
     try {
         event = new CustomEvent('update', {

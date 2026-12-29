@@ -1,0 +1,11 @@
+issueNumber: MDL-85461
+notes:
+  core:
+    - type: improved
+      message: >-
+        Added `\core\output\progress_bar::stop()` to finish a progress bar early
+        at its current percentage with a final message, along with a matching
+        `render_progress_bar_stop()` renderer method. Previously a bar could only
+        be completed by reaching 100%. `progress_bar::error()` now also stops the
+        bar, which is shown in red in the CLI, and stopped or errored bars are no
+        longer animated on the web.

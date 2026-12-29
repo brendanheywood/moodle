@@ -21,13 +21,16 @@
 
     Example context (json):
     {
-        "id": "progressbar_test",
-        "width": "500"
+        "idnumber": "progressbar_test",
+        "id": "",
+        "value": 40,
+        "message": "Working",
+        "error": 0
     }
 }}
 <div id="{{idnumber}}" class="progressbar_container mb-3 {{class}}" data-recordid="{{id}}">
     <div class="progress">
-        <div id="{{idnumber}}_bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-value="{{value}}" aria-valuemin="0" aria-valuemax="100" style="width: {{value}}%"></div>
+        <div id="{{idnumber}}_bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-valuenow="{{value}}" aria-valuemin="0" aria-valuemax="100" style="width: {{value}}%"></div>
     </div>
     <div class="d-flex">
         <div style="flex: 1 1 0; min-width: 0;">
@@ -58,16 +61,19 @@
     el.addEventListener('update', function(e) {
         var msg = e.detail.message,
             percent = e.detail.percent,
-            estimate = e.detail.estimate
-            error = e.detail.error;
+            estimate = e.detail.estimate,
+            error = e.detail.error,
+            stopped = e.detail.stopped;
 
         statusIndicator.textContent = msg;
         progressBar.style.width = percent.toFixed(1) + '%';
         progressBar.setAttribute('value', percent.toFixed(1));
 
-        if (error) {
-            progressBar.classList.add('bg-danger');
-            progressBar.classList.remove('bg-success');
+        if (error || stopped) {
+            // The bar has finished early, so stop animating it and clear the estimate.
+            progressBar.classList.add(error ? 'bg-danger' : 'bg-info');
+            progressBar.classList.remove('bg-success', 'progress-bar-striped', 'progress-bar-animated');
+            percentageIndicator.textContent = percent.toFixed(1) + '%';
             estimateIndicator.textContent = '';
         } else if (percent === 100) {
             progressBar.classList.add('bg-success');

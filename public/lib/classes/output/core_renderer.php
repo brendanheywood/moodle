@@ -4940,17 +4940,41 @@ EOD;
      * @param  string $msg Message
      * @param  string $estimate time remaining message
      * @param  bool $error Was there an error?
+     * @param  bool $stopped Has the bar stopped before reaching 100%?
      * @return string ascii fragment
      */
-    public function render_progress_bar_update(string $id, float $percent, string $msg, string $estimate,
-        bool $error = false): string {
+    public function render_progress_bar_update(
+        string $id,
+        float $percent,
+        string $msg,
+        string $estimate,
+        bool $error = false,
+        bool $stopped = false,
+    ): string {
         return $this->script_self_removing(js_writer::function_call('updateProgressBar', [
             $id,
             round($percent, 1),
             $msg,
             $estimate,
             $error,
+            $stopped,
         ]));
+    }
+
+    /**
+     * Renders a progress bar being stopped before it reached 100%.
+     *
+     * Note: This does not cleanly map to a renderable class and should
+     * never be used directly, use progress_bar::stop() instead.
+     *
+     * @param  string $id
+     * @param  float $percent The percentage the bar stopped at
+     * @param  string $msg Final message
+     * @param  bool $error Was the bar stopped by an error?
+     * @return string HTML fragment
+     */
+    public function render_progress_bar_stop(string $id, float $percent, string $msg, bool $error = false): string {
+        return $this->render_progress_bar_update($id, $percent, $msg, '', $error, true);
     }
 
     /**
