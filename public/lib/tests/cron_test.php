@@ -319,4 +319,41 @@ final class cron_test extends \advanced_testcase {
         // The task should have run and been deleted.
         $this->assertEquals(0, $DB->count_records('task_adhoc'));
     }
+
+    /**
+     * An idle adhoc runner in keep alive mode should not log a line for every poll.
+     */
+    public function test_run_adhoc_tasks_keepalive_idle_output(): void {
+        $this->resetAfterTest();
+        set_config('cron_enabled', 1);
+
+        ob_start();
+        cron::run_adhoc_tasks(time(), 3, false);
+        $output = ob_get_clean();
+
+        $this->assertSame(1, substr_count($output, 'Ran 0 adhoc tasks'), $output);
+        $this->assertSame(1, substr_count($output, 'but no new tasks found'), $output);
+        $this->assertLessThanOrEqual(8, count(array_filter(explode("\n", $output))), $output);
+    }
+
+    /**
+     * An idle main cron in keep alive mode should only log the first and last pass, with dots in between.
+     */
+    public function test_run_main_process_keepalive_idle_output(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('cron_enabled', 1);
+        // Nothing is due, so only the keep alive polling is left.
+        $DB->set_field('task_scheduled', 'nextruntime', time() + DAYSECS);
+        $DB->delete_records('task_adhoc');
+
+        ob_start();
+        cron::run_main_process(3);
+        $output = ob_get_clean();
+
+        $this->assertSame(1, substr_count($output, 'Ran 0 adhoc tasks'), $output);
+        $this->assertSame(2, substr_count($output, 'Cron run completed correctly'), $output);
+        $this->assertSame(2, substr_count($output, 'Cron completed at'), $output);
+        $this->assertSame(1, substr_count($output, 'but no new tasks found'), $output);
+    }
 }

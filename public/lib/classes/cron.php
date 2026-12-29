@@ -54,6 +54,70 @@ class cron {
     public const MAX_MAIN_PROCESS_KEEPALIVE = 15 * MINSECS;
 
     /**
+     * @var \core\output\progress_bar|null The progress bar shown while waiting for more tasks, if any.
+     */
+    private static ?\core\output\progress_bar $waitbar = null;
+
+    /**
+     * @var int The time the current wait for more tasks started.
+     */
+    private static float $waitstart = 0.0;
+
+    /**
+     * @var int How many seconds the current wait for more tasks will last.
+     */
+    private static float $waitlength = 0.0;
+
+    /**
+     * Show progress while waiting for more tasks, so an idle keepalive is one bar rather than a line per poll.
+     *
+     * The first call starts the bar and each later call moves it along. On a terminal this is a live bar, when
+     * piped into a log it is a single short line.
+     *
+     * @param int $finishtime The time the wait will end.
+     */
+    private static function show_waiting(int $finishtime): void {
+        $now = microtime(true);
+        if (self::$waitbar === null) {
+            self::$waitstart = $now;
+            self::$waitlength = max(1.0, $finishtime - $now);
+            self::$waitbar = new \core\output\progress_bar('', 500, true);
+        }
+
+        $elapsed = $now - self::$waitstart;
+        $remaining = (int) ceil(max(0, self::$waitlength - $elapsed));
+        self::$waitbar->update_full(
+            $elapsed * 100 / self::$waitlength,
+            "Waiting up to {$remaining} more seconds for more tasks ...",
+        );
+    }
+
+    /**
+     * Complete the progress bar for waiting, if there is one, and say what the wait achieved.
+     *
+     * @param bool $found Whether the wait ended because there were tasks to run.
+     */
+    private static function finish_waiting(bool $found): void {
+        if (self::$waitbar === null) {
+            return;
+        }
+
+        $actual = microtime(true) - self::$waitstart;
+        $elapsed = (int) round($actual);
+        $outcome = $found ? 'and then found more tasks' : 'but no new tasks found';
+        $message = "Waited {$elapsed} seconds {$outcome}";
+        $percent = $actual * 100 / self::$waitlength;
+
+        if ($percent >= 100) {
+            self::$waitbar->update_full(100, $message);
+        } else {
+            // Stop where the bar got to rather than pretending the whole wait happened.
+            self::$waitbar->stop($message);
+        }
+        self::$waitbar = null;
+    }
+
+    /**
      * Execute cron tasks
      *
      * @param int|null $keepalive The keepalive time for this cron run.
@@ -117,24 +181,14 @@ class cron {
         // Calculate the finish time based on the start time and keepalive.
         $finishtime = $timenow + $keepalive;
 
+        $polling = false;
         do {
             $startruntime = microtime();
 
-            // Run all scheduled tasks.
-            self::run_scheduled_tasks(time(), $timenow);
-
-            // Run adhoc tasks.
-            self::run_adhoc_tasks(time(), 0, true, $timenow);
-
-            mtrace("Cron run completed correctly");
-
-            gc_collect_cycles();
-
-            $completiontime = date('H:i:s');
-            $difftime = microtime_diff($startruntime, microtime());
-            $memoryused = display_size(memory_get_usage());
-
-            $message = "Cron completed at {$completiontime} in {$difftime} seconds. Memory used: {$memoryused}.";
+            // After the first pass only log if there was something to do, so an idle keepalive stays quiet.
+            $taskcount = self::run_scheduled_tasks(time(), $timenow, $polling);
+            $taskcount += self::run_adhoc_tasks(time(), 0, true, $timenow, quiet: $polling);
+            $idle = $polling && $taskcount === 0;
 
             // Check if we should continue to run.
             // Only continue to run if:
@@ -146,18 +200,38 @@ class cron {
             $runagain = $runagain && !\core\local\cli\shutdown::should_gracefully_exit();
             $runagain = $runagain && !\core\task\manager::static_caches_cleared_since($timenow);
 
-            if ($runagain) {
-                $message .= " Continuing to check for tasks for {$remaining} more seconds.";
+            if ($idle && $runagain) {
+                self::show_waiting($finishtime);
+            } else {
+                self::finish_waiting(false);
+
+                mtrace("Cron run completed correctly");
+
+                gc_collect_cycles();
+
+                $completiontime = date('H:i:s');
+                $difftime = microtime_diff($startruntime, microtime());
+                $memoryused = display_size(memory_get_usage());
+
+                $message = "Cron completed at {$completiontime} in {$difftime} seconds. Memory used: {$memoryused}.";
+                if ($runagain) {
+                    $message .= " Continuing to check for tasks for {$remaining} more seconds.";
+                }
                 mtrace($message);
+            }
+
+            if ($runagain) {
+                $polling = true;
                 sleep(1);
 
                 // Re-check the graceful exit and cache clear flags after sleeping as these may have changed.
-                $runagain = $runagain && !\core\local\cli\shutdown::should_gracefully_exit();
+                $runagain = !\core\local\cli\shutdown::should_gracefully_exit();
                 $runagain = $runagain && !\core\task\manager::static_caches_cleared_since($timenow);
-            } else {
-                mtrace($message);
             }
         } while ($runagain);
+
+        // Complete the bar if we were interrupted while idle.
+        self::finish_waiting(false);
     }
 
     /**
@@ -165,12 +239,15 @@ class cron {
      *
      * @param   int       $startruntime The time this run started.
      * @param   null|int  $startprocesstime The time the process that owns this runner started.
+     * @param   bool      $quiet Do not log anything unless a task is run.
+     * @return  int The number of tasks run.
      * @throws \moodle_exception
      */
     public static function run_scheduled_tasks(
         int $startruntime,
         ?int $startprocesstime = null,
-    ): void {
+        bool $quiet = false,
+    ): int {
         // Allow a restriction on the number of scheduled task runners at once.
         $cronlockfactory = \core\lock\lock_config::get_lock_factory('cron');
         $maxruns = get_config('core', 'task_scheduled_concurrency_limit');
@@ -191,11 +268,14 @@ class cron {
         }
 
         if (!$scheduledlock) {
-            mtrace("Skipping processing of scheduled tasks. Concurrency limit reached.");
-            return;
+            if (!$quiet) {
+                mtrace("Skipping processing of scheduled tasks. Concurrency limit reached.");
+            }
+            return 0;
         }
 
         $starttime = time();
+        $taskcount = 0;
 
         // Run all scheduled tasks.
         try {
@@ -205,6 +285,7 @@ class cron {
                 $task = \core\task\manager::get_next_scheduled_task($startruntime)
             ) {
                 self::run_inner_scheduled_task($task);
+                $taskcount++;
                 unset($task);
 
                 if ((time() - $starttime) > $maxruntime) {
@@ -216,6 +297,8 @@ class cron {
             // Release the scheduled task runner lock.
             $scheduledlock->release();
         }
+
+        return $taskcount;
     }
 
     /**
@@ -227,6 +310,8 @@ class cron {
      * @param   null|int $startprocesstime The time this process started.
      * @param   int|null $maxtasks Limit number of tasks to run`
      * @param   null|string $classname Run only tasks of this class
+     * @param   bool    $quiet Do not log anything unless a task is run.
+     * @return  int The number of tasks run.
      * @throws \moodle_exception
      */
     public static function run_adhoc_tasks(
@@ -236,7 +321,8 @@ class cron {
         ?int $startprocesstime = null,
         ?int $maxtasks = null,
         ?string $classname = null,
-    ): void {
+        bool $quiet = false,
+    ): int {
         // Allow a restriction on the number of adhoc task runners at once.
         $cronlockfactory = \core\lock\lock_config::get_lock_factory('cron');
         $maxruns = get_config('core', 'task_adhoc_concurrency_limit');
@@ -258,15 +344,18 @@ class cron {
             }
 
             if (!$adhoclock) {
-                mtrace("Skipping processing of adhoc tasks. Concurrency limit reached.");
-                return;
+                if (!$quiet) {
+                    mtrace("Skipping processing of adhoc tasks. Concurrency limit reached.");
+                }
+                return 0;
             }
         }
 
         $humantimenow = date('r', $startruntime);
         $finishtime = $startruntime + $keepalive;
-        $waiting = false;
         $taskcount = 0;
+        // Only complete the waiting bar at the end if this runner started it, as the main cron owns its own.
+        $waiting = false;
 
         // Run all adhoc tasks.
         while (
@@ -275,8 +364,7 @@ class cron {
         ) {
             if ($checklimits && (time() - $startruntime) >= $maxruntime) {
                 if ($waiting) {
-                    $waiting = false;
-                    mtrace('');
+                    self::finish_waiting(false);
                 }
                 mtrace("Stopping processing of adhoc tasks as time limit has been reached.");
                 break;
@@ -293,10 +381,6 @@ class cron {
             }
 
             if ($task) {
-                if ($waiting) {
-                    mtrace('');
-                }
-                $waiting = false;
                 self::run_inner_adhoc_task($task);
                 self::set_process_title("Waiting for next adhoc task");
                 $taskcount++;
@@ -309,11 +393,7 @@ class cron {
                 if ($timeleft <= 0) {
                     break;
                 }
-                if (!$waiting) {
-                    mtrace('Waiting for more adhoc tasks to be queued ', '');
-                } else {
-                    mtrace('.', '');
-                }
+                self::show_waiting($finishtime);
                 $waiting = true;
                 self::set_process_title("Waiting {$timeleft}s for next adhoc task");
                 sleep(1);
@@ -321,15 +401,19 @@ class cron {
         }
 
         if ($waiting) {
-            mtrace('');
+            self::finish_waiting(false);
         }
 
-        mtrace("Ran {$taskcount} adhoc tasks found at {$humantimenow}");
+        if (!$quiet || $taskcount > 0) {
+            mtrace("Ran {$taskcount} adhoc tasks found at {$humantimenow}");
+        }
 
         if ($adhoclock) {
             // Release the adhoc task runner lock.
             $adhoclock->release();
         }
+
+        return $taskcount;
     }
 
     /**
@@ -385,6 +469,7 @@ class cron {
         $debugdisplay = $CFG->debugdisplay;
         $CFG->debugdisplay = 1;
 
+        self::finish_waiting(true);
         \core\task\manager::scheduled_task_starting($task);
         \core\task\logmanager::start_logging($task);
 
@@ -465,6 +550,7 @@ class cron {
         $debugdisplay = $CFG->debugdisplay;
         $CFG->debugdisplay = 1;
 
+        self::finish_waiting(true);
         \core\task\manager::adhoc_task_starting($task);
         \core\task\logmanager::start_logging($task);
 
