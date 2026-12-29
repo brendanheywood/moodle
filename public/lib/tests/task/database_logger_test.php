@@ -209,6 +209,30 @@ final class database_logger_test extends \advanced_testcase {
     }
 
     /**
+     * Ensure that the retain runs limit copes with fractional start times, as recorded for real task runs.
+     */
+    public function test_cleanup_retain_runs_fractional_timestart(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        set_config('task_logretention', 10 * YEARSECS);
+        set_config('task_logretainruns', 2);
+
+        $now = \core\di::get(\core\clock::class)->time();
+        foreach ([0.9, 0.5, 0.1] as $fraction) {
+            $task = new \core\task\cache_cron_task();
+            $starttime = $now - HOURSECS + $fraction;
+            database_logger::store_log_for_task($task, __FILE__, false, 1, 2, $starttime, $starttime + MINSECS);
+        }
+
+        database_logger::cleanup();
+
+        // The oldest run is deleted, even though it started in the same second as the one that is kept.
+        $this->assertCount(2, $DB->get_records('task_log'));
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
      * Ensure that the retention period applies correctly.
      */
     public function test_cleanup_retention(): void {
@@ -354,6 +378,11 @@ final class database_logger_test extends \advanced_testcase {
             array_slice($badgescronrecords, 0, 72),
             array_values($DB->get_records('task_log', ['classname' => \core\task\badges_cron_task::class], 'timestart DESC'))
         );
+
+        // A negative value is treated the same as 0, and must not delete anything either.
+        set_config('task_logretainruns', -5);
+        \core\task\database_logger::cleanup();
+        $this->assertEquals(144, $DB->count_records('task_log'));
 
         // Configured to only retain 24 should bring that down to a total of 48, or 24 each.
         set_config('task_logretainruns', 24);

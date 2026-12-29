@@ -176,13 +176,13 @@ class database_logger implements task_logger {
     /**
      * Delete task logs older than a given age, optionally just for one task class.
      *
-     * @param int $timestamp delete task log entries older than this.
+     * @param float $timestamp delete task log entries older than this.
      * @param string|null $classname optionally, only do the delete for this class.
      */
     protected static function delete_task_logs_older_than(
-        int $timestamp,
+        float $timestamp,
         ?string $classname = null,
-    ) {
+    ): void {
         global $DB;
 
         $select = 'timestart < ?';
