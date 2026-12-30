@@ -154,4 +154,25 @@ final class user_picture_test extends \advanced_testcase {
         $this->assertFalse(user_picture::is_public());
         $this->assertStringContainsString('tokenpluginfile.php', $picture->get_url($PAGE)->out(false));
     }
+
+    /**
+     * Tests {@see user_picture::get_url()} returns a token URL for emails when forceloginforprofileimage is enabled.
+     */
+    public function test_get_url_includetoken(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $this->setUser(0);
+        set_config('forceloginforprofileimage', 1);
+
+        $user = self::getDataGenerator()->create_user(['picture' => 1]);
+        $picture = new user_picture($user);
+
+        // A normal URL for a logged out request falls back to the default image.
+        $this->assertStringNotContainsString('pluginfile.php', $picture->get_url($PAGE)->out(false));
+
+        // A token URL still points at the user's picture, as the recipient is authenticated when it is served.
+        $picture->includetoken = true;
+        $this->assertStringContainsString('tokenpluginfile.php', $picture->get_url($PAGE)->out(false));
+    }
 }

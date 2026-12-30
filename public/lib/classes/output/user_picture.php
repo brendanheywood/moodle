@@ -313,7 +313,9 @@ class user_picture implements renderable {
         // Public pictures don't need a token, so all users share a single URL which can be cached by a CDN.
         $includetoken = self::is_public() ? false : $this->includetoken;
 
-        if (!self::allow_view($this->user->id)) {
+        // Token URLs, such as those in emails, authenticate as the recipient when they are served, which
+        // is where allow_view() is checked. The user generating the URL (e.g. cron) is irrelevant.
+        if (empty($includetoken) && !self::allow_view($this->user->id)) {
             return $defaulturl;
         }
 
