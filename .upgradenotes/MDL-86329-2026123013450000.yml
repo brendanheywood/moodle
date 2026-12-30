@@ -1,0 +1,7 @@
+issueNumber: MDL-86329
+notes:
+  core:
+    - type: improved
+      message: >-
+        A user with a compromised password is flagged in the new `user.iscompromised` field and is forced to change
+        their password at their next login. The `admin/cli/mark_compromised.php` script can also flag or clear a user.

@@ -3947,19 +3947,45 @@ function authenticate_user_login(
             continue;
         }
 
-        // Before performing login actions, check if user still passes password policy, if admin setting is enabled.
+        // A compromised password is only acted on once the correct password has been supplied, so that the
+        // flag cannot be used to discover which accounts are compromised.
+        $passwordservice = \core\di::get(\core\authentication\password::class);
+        $wasalreadyflagged = !empty($user->iscompromised);
+        $iscompromised = $wasalreadyflagged;
+
+        // Run the live check whenever it's enabled, even if the user is already flagged, so that
+        // any detail it can offer (e.g. where the password was found) is available alongside the
+        // generic message below, rather than only on the first login after it was detected.
+        $detail = '';
         if (!empty($CFG->passwordpolicycheckonlogin)) {
-            // A compromised password is treated like a policy failure, so the user is made to change it.
-            $errmsg = \core\di::get(\core\authentication\password::class)->get_compromised_error($password, $user);
-            $iscompromised = $errmsg !== '';
+            $detail = $passwordservice->get_compromised_error($password, $user);
+            if ($detail !== '') {
+                $iscompromised = true;
+                if (!$wasalreadyflagged && $user->id) {
+                    $passwordservice->mark_compromised($user, true, get_string('eventusercompromisereasonwhenloggingin'));
+                }
+            }
+        }
+
+        $errmsg = '';
+        if ($iscompromised) {
+            $errmsg = trim(get_string('usercompromisedpassword', 'user') . ' ' . $detail);
+        }
+
+        // Before performing login actions, check if user still passes password policy, if admin setting is enabled.
+        if ($iscompromised || !empty($CFG->passwordpolicycheckonlogin)) {
             $passed = !$iscompromised && check_password_policy($password, $errmsg, $user);
             if (!$passed) {
                 // First trigger event for failure.
                 $failedevent = \core\event\user_password_policy_failed::create_from_user($user);
                 $failedevent->trigger();
 
+                // A compromised password may be in the hands of an attacker, who could simply change it, so prefer
+                // a reset, which needs the owner's email. A web service cannot follow a redirect, so it falls back to a change.
+                $resetfirst = $iscompromised && $authplugin->can_reset_password() && !AJAX_SCRIPT;
+
                 // If able to change password, set flag and move on.
-                if ($authplugin->can_change_password()) {
+                if (!$resetfirst && $authplugin->can_change_password()) {
                     // Check if we are on internal change password page, or service is external, don't show notification.
                     $internalchangeurl = new moodle_url('/login/change_password.php');
                     if (!($PAGE->has_set_url() && $internalchangeurl->compare($PAGE->url)) && $authplugin->is_internal()) {
@@ -3967,9 +3993,12 @@ function authenticate_user_login(
                     }
                     set_user_preference('auth_forcepasswordchange', 1, $user);
                 } else if ($authplugin->can_reset_password()) {
-                    // Else force a reset if possible.
-                    \core\notification::error(get_string('forcepasswordresetnotice', '', $errmsg));
-                    redirect(new moodle_url('/login/forgot_password.php'));
+                    // Else force a reset if possible. The user has already proven who they are by
+                    // supplying their password, so send them straight to the reset email instead of
+                    // making them identify themselves again on the general forgot-password form.
+                    $SESSION->passwordcompromiseduserid = $user->id;
+                    $SESSION->passwordcompromisedreason = $errmsg;
+                    redirect(new moodle_url('/login/compromised_password.php'));
                 } else {
                     $notifymsg = get_string('forcepasswordresetfailurenotice', '', $errmsg);
                     // If support page is set, add link for help.

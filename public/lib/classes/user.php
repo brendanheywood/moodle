@@ -758,6 +758,7 @@ class user {
         $fields['policyagreed'] = ['type' => PARAM_BOOL, 'null' => NULL_NOT_ALLOWED];
         $fields['deleted'] = ['type' => PARAM_BOOL, 'null' => NULL_NOT_ALLOWED];
         $fields['suspended'] = ['type' => PARAM_BOOL, 'null' => NULL_NOT_ALLOWED];
+        $fields['iscompromised'] = ['type' => PARAM_BOOL, 'null' => NULL_NOT_ALLOWED, 'default' => 0];
         $fields['mnethostid'] = ['type' => PARAM_INT, 'null' => NULL_NOT_ALLOWED];
         $fields['username'] = ['type' => PARAM_USERNAME, 'null' => NULL_NOT_ALLOWED];
         $fields['password'] = ['type' => PARAM_RAW, 'null' => NULL_NOT_ALLOWED];

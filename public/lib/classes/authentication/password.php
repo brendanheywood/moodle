@@ -241,6 +241,13 @@ class password {
             }
 
             if ($passwordchanged) {
+                // The compromised check needs the plaintext, which is not available to event observers.
+                $this->mark_compromised(
+                    $user,
+                    $password !== null && $this->get_compromised_error($password, $user) !== '',
+                    get_string('eventusercompromisereasonwhenpasswordupdating'),
+                );
+
                 // Invalidate any outstanding forgot-password tokens, as the password has now changed.
                 // Note: this deliberately excludes a rehash-only update ($algorithmchanged), which can
                 // happen during a normal login and does not mean the password itself has changed.
@@ -357,9 +364,46 @@ class password {
             $hook = new \core\hook\check_password_compromised($password, $user);
             \core\di::get(\core\hook\manager::class)->dispatch($hook);
             $this->compromisedcache[$key] = $hook->get_error();
+            unset($hook);
         }
 
         return $this->compromisedcache[$key];
+    }
+
+    /**
+     * Mark a user's password as compromised, or clear that mark.
+     *
+     * Nothing is changed, and no event is triggered, if the user is already in the requested state.
+     *
+     * @param \stdClass|null $user The user to mark
+     * @param bool $flag True to mark the user as compromised, false to clear the mark
+     * @param string $reason The reason for the change, recorded in the event
+     */
+    public function mark_compromised(?\stdClass $user = null, bool $flag = true, string $reason = ''): void {
+        global $DB, $USER;
+
+        if (empty($user->id) || isguestuser($user)) {
+            return;
+        }
+
+        if ((bool) $DB->get_field('user', 'iscompromised', ['id' => $user->id]) === $flag) {
+            return;
+        }
+
+        $DB->set_field('user', 'iscompromised', (int) $flag, ['id' => $user->id]);
+        $user->iscompromised = (int) $flag;
+
+        $eventdata = [
+            'userid' => $USER->id ?? 0,
+            'objectid' => $user->id,
+            'relateduserid' => $user->id,
+            'other' => ['reason' => $reason],
+        ];
+        if ($flag) {
+            \core\event\user_compromised::create($eventdata)->trigger();
+        } else {
+            \core\event\user_compromise_cleared::create($eventdata)->trigger();
+        }
     }
 
     /**

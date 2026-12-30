@@ -741,4 +741,34 @@ final class password_test extends \advanced_testcase {
         $instance = di::get(password::class);
         $this->assertInstanceOf(password::class, $instance);
     }
+
+    /**
+     * A new password reported as compromised flags the user, and a clean one clears the flag.
+     *
+     * The compromised check has to run against the plaintext password, not the stored hash.
+     */
+    public function test_update_flags_compromised_password(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $badpassword = 'Compromised-pass1!';
+        $this->redirectHook(
+            \core\hook\check_password_compromised::class,
+            static function (\core\hook\check_password_compromised $hook) use ($badpassword): void {
+                if ($hook->password === $badpassword) {
+                    $hook->add_error('Password found in a data breach');
+                }
+            },
+        );
+
+        $user = $this->getDataGenerator()->create_user();
+        $this->assertEquals(0, $DB->get_field('user', 'iscompromised', ['id' => $user->id]));
+
+        $this->get_service()->update($user, $badpassword);
+        $this->assertEquals(1, $DB->get_field('user', 'iscompromised', ['id' => $user->id]));
+
+        $user = $DB->get_record('user', ['id' => $user->id]);
+        $this->get_service()->update($user, 'Clean-pass1!');
+        $this->assertEquals(0, $DB->get_field('user', 'iscompromised', ['id' => $user->id]));
+    }
 }

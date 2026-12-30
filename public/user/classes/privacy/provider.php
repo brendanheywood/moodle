@@ -61,6 +61,7 @@ class provider implements
             'policyagreed' => 'privacy:metadata:policyagreed',
             'deleted' => 'privacy:metadata:deleted',
             'suspended' => 'privacy:metadata:suspended',
+            'iscompromised' => 'privacy:metadata:iscompromised',
             'mnethostid' => 'privacy:metadata:mnethostid',
             'username' => 'privacy:metadata:username',
             'password' => 'privacy:metadata:password',

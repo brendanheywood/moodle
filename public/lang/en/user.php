@@ -64,6 +64,7 @@ $string['privacy:metadata:idnumber'] = 'An identification number given by the in
 $string['privacy:metadata:imagealt'] = 'Alternative text for the user\'s image.';
 $string['privacy:metadata:infotablesummary'] = 'Stores custom user information.';
 $string['privacy:metadata:institution'] = 'The institution that this user is a member of.';
+$string['privacy:metadata:iscompromised'] = 'A flag to show if the user\'s password has been reported as compromised.';
 $string['privacy:metadata:lang'] = 'A user preference for the language shown.';
 $string['privacy:metadata:lastaccess'] = 'The time that the user last accessed the site.';
 $string['privacy:metadata:lastaccesstablesummary'] = 'Information about the last time a user accessed a course.';
@@ -148,7 +149,9 @@ $string['user_update_scope_desc'] = 'Allows site-wide updates to user accounts a
 $string['user_update_scope_summary'] = 'Update any user account';
 $string['user_update_self_scope_desc'] = 'Allows update to the current user\'s own account and related data, including user profile and user preferences.';
 $string['user_update_self_scope_summary'] = 'Update your own user account';
+$string['usercompromisedpassword'] = 'Your password may have been compromised.';
 $string['usergroupselectorcount'] = '{$a->fullname} ({$a->groupcount})';
+$string['usernotfound'] = 'User not found (or deleted).';
 $string['userprofile'] = 'User profile';
 
 // Deprecated since Moodle 5.2.
