@@ -129,4 +129,29 @@ final class user_picture_test extends \advanced_testcase {
         // Except you are still allowed to view your own user picture.
         $this->assertTrue(user_picture::allow_view($user->id));
     }
+
+    /**
+     * Tests {@see user_picture::get_url()} only uses a token URL when pictures are not public.
+     */
+    public function test_get_url_public_ignores_token(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        set_config('forcelogin', 0);
+        set_config('forceloginforprofileimage', 0);
+        $user = self::getDataGenerator()->create_user(['picture' => 1]);
+        $picture = new user_picture($user);
+        $picture->includetoken = true;
+
+        // Public pictures share one URL with no token.
+        $this->assertTrue(user_picture::is_public());
+        $url = $picture->get_url($PAGE)->out(false);
+        $this->assertStringContainsString('/pluginfile.php', $url);
+        $this->assertStringNotContainsString('tokenpluginfile.php', $url);
+
+        // Otherwise the token is kept.
+        set_config('forcelogin', 1);
+        $this->assertFalse(user_picture::is_public());
+        $this->assertStringContainsString('tokenpluginfile.php', $picture->get_url($PAGE)->out(false));
+    }
 }

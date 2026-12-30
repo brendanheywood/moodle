@@ -259,6 +259,17 @@ class user_picture implements renderable {
     }
 
     /**
+     * Checks if profile images are public, so anyone can view them without logging in.
+     *
+     * @return bool True if no force login setting restricts profile images
+     */
+    public static function is_public(): bool {
+        global $CFG;
+
+        return empty($CFG->forcelogin) && empty($CFG->forceloginforprofileimage);
+    }
+
+    /**
      * Works out the URL for the users picture.
      *
      * This method is recommended as it avoids costly redirects of user pictures
@@ -298,6 +309,9 @@ class user_picture implements renderable {
         }
 
         $defaulturl = $renderer->image_url('u/' . $filename); // Default image.
+
+        // Public pictures don't need a token, so all users share a single URL which can be cached by a CDN.
+        $includetoken = self::is_public() ? false : $this->includetoken;
 
         if (!self::allow_view($this->user->id)) {
             return $defaulturl;
@@ -340,7 +354,7 @@ class user_picture implements renderable {
                 $path,
                 $filename,
                 false,
-                $this->includetoken
+                $includetoken
             );
             $url->param('rev', $this->user->picture);
             return $url;
