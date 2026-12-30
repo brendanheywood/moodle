@@ -5857,6 +5857,7 @@ EOT;
     #[\PHPUnit\Framework\Attributes\DataProvider('should_vary_by_accept_language_provider')]
     public function test_should_vary_by_accept_language(array $translations, string $script, bool $expected): void {
         $this->resetAfterTest();
+        require_once(__DIR__ . '/fixtures/testable_string_manager_for_current_language_tests.php');
         testable_string_manager_for_current_language_tests::set_fake_list_of_installed_languages($translations);
 
         $originalscript = $_SERVER['SCRIPT_NAME'] ?? null;
