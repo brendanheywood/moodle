@@ -251,6 +251,55 @@ function cli_logo($padding=2, $return=false) {
 }
 
 /**
+ * Get the width of the terminal in columns.
+ *
+ * The result is cached for a short time so this is cheap to call repeatedly, while still
+ * picking up the terminal being resized. If the width cannot be detected at all the default is cached for
+ * much longer, as retrying is unlikely to succeed.
+ *
+ * @param int $default Width to return if it cannot be determined.
+ * @return int
+ */
+function cli_get_terminal_width(int $default = 80): int {
+    // Cached per process: the width of the last detection, when it was taken and how long it stays valid.
+    static $width = null;
+    static $checked = 0;
+    static $ttl = 5;
+
+    // Detection forks a shell (stty / mode con), which is far too slow to do on every progress bar redraw,
+    // which can happen many times a second. A five second TTL keeps redraws cheap while still picking up a
+    // terminal resize within about five seconds. If detection fails (for example no terminal is attached) the
+    // default is cached for a minute instead, so we don't keep forking a shell for nothing.
+    if ($width !== null && microtime(true) - $checked < $ttl) {
+        return $width;
+    }
+
+    $detected = 0;
+    if (function_exists('shell_exec')) {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $output = @shell_exec('mode con');
+            if ($output && preg_match('/Columns:\s*(\d+)/i', $output, $matches)) {
+                $detected = (int) $matches[1];
+            }
+        } else {
+            // Query the controlling terminal directly so a redirected stdin doesn't break detection.
+            $output = @shell_exec('stty -F /dev/tty size 2>/dev/null || stty size 2>/dev/null');
+            if ($output && preg_match('/^\d+ (\d+)/', trim($output), $matches)) {
+                $detected = (int) $matches[1];
+            }
+        }
+    }
+    if ($detected <= 0) {
+        $detected = (int) getenv('COLUMNS');
+    }
+
+    $width = $detected > 0 ? $detected : $default;
+    $ttl = $detected > 0 ? 5 : 60;
+    $checked = microtime(true);
+    return $width;
+}
+
+/**
  * Substitute cursor, colour, and bell placeholders in a CLI output to ANSI escape characters when ANSI is available.
  *
  * @param string $message

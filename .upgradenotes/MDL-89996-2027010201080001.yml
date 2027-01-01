@@ -1,0 +1,7 @@
+issueNumber: MDL-89996
+notes:
+  core:
+    - message: >-
+        A new cli_get_terminal_width() function returns the width of the
+        terminal in columns, cached briefly so it is cheap to call repeatedly.
+      type: improved
