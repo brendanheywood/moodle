@@ -1,0 +1,7 @@
+issueNumber: MDL-89996
+notes:
+  core:
+    - message: >-
+        cli_ansi_format() now supports the <bold> and <bold:off> placeholders to
+        turn bold text on and off.
+      type: improved
