@@ -374,6 +374,41 @@ final class manager_test extends \advanced_testcase {
     }
 
     /**
+     * All queued ad hoc tasks are returned by next run time then class name, skipping any whose class is gone.
+     */
+    public function test_get_all_adhoc_tasks(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->assertSame([], manager::get_all_adhoc_tasks());
+
+        $later = new adhoc_test_task();
+        $later->set_next_run_time(2000);
+        $laterid = manager::queue_adhoc_task($later);
+        $sooner = new adhoc_test_task();
+        $sooner->set_next_run_time(1000);
+        $soonerid = manager::queue_adhoc_task($sooner);
+        $samesooner = new no_retry_adhoc_task();
+        $samesooner->set_next_run_time(1000);
+        $samesoonerid = manager::queue_adhoc_task($samesooner);
+        $orphanedid = manager::queue_adhoc_task(new adhoc_test_task());
+        $DB->set_field('task_adhoc', 'classname', '\core\task\nonexistent_removed_plugin_task', ['id' => $orphanedid]);
+
+        $tasks = manager::get_all_adhoc_tasks();
+
+        $this->assertDebuggingCalled('Failed to load task: \core\task\nonexistent_removed_plugin_task');
+        // The same next run time is ordered by class name: adhoc_test_task before no_retry_adhoc_task.
+        $this->assertEquals([$soonerid, $samesoonerid, $laterid], array_map(fn($task) => $task->get_id(), $tasks));
+
+        // A class name, with or without the leading backslash, only returns the tasks of that class.
+        foreach ([adhoc_test_task::class, '\\' . adhoc_test_task::class] as $classname) {
+            $tasks = manager::get_all_adhoc_tasks($classname);
+            $this->assertEquals([$soonerid, $laterid], array_map(fn($task) => $task->get_id(), $tasks));
+        }
+        $this->assertSame([], manager::get_all_adhoc_tasks('\core\task\no_such_task'));
+    }
+
+    /**
      * Test verifying \core\task\manager behaviour for scheduled tasks when dealing with deprecated plugin types.
      *
      * This only verifies that existing tasks will not be listed, or returned for execution via existing APIs, like:

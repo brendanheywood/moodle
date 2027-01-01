@@ -38,6 +38,8 @@ list($options, $unrecognized) = cli_get_params(
         'id' => null,
         'ignorelimits' => false,
         'keep-alive' => 0,
+        'list' => false,
+        'list-all' => false,
         'showdebugging' => false,
         'showsql' => false,
         'taskslimit' => null,
@@ -69,6 +71,9 @@ Options:
      --id=N             Run (failed) task with id
  -i  --ignorelimits     Ignore task_adhoc_concurrency_limit and task_adhoc_max_runtime limits
  -k, --keep-alive=N     Keep this script alive for N seconds and poll for new adhoc tasks
+     --list             List a summary of queued adhoc tasks, grouped by task
+     --list-all         List all queued adhoc task instances, with their ids
+     --list-all=class   List all queued adhoc task instances of a certain class
      --showdebugging    Show developer level debugging information
      --showsql          Show sql queries before they are executed
  -l, --taskslimit=N     Run at most N tasks
@@ -90,11 +95,37 @@ sudo -u www-data /usr/bin/php admin/cli/adhoc_task.php --id=123456 --showsql --s
 To profile a long running task:
 sudo -u www-data /usr/bin/php admin/cli/adhoc_task.php --taskslimit=1 --classname='\\some\\class\\name' --ignorelimits
 
+List all types of adhoc tasks:
+sudo -u www-data /usr/bin/php admin/cli/adhoc_task.php --list
+
+List all instances of adhoc tasks:
+sudo -u www-data /usr/bin/php admin/cli/adhoc_task.php --list-all
+
+List all instances of a certain class of adhoc task:
+sudo -u www-data /usr/bin/php admin/cli/adhoc_task.php --list-all='\\core\\task\\badges_adhoc_task'
 
 EOT;
 
 if ($options['help']) {
     echo $help;
+    exit(0);
+}
+
+if ($options['list']) {
+    cli_heading("Summary of adhoc tasks ($CFG->wwwroot)");
+    echo \core\task\adhoc_task_list::get_summary(\core\task\manager::get_adhoc_tasks_summary());
+    exit(0);
+}
+
+if ($options['list-all'] !== false) {
+    // A class name can be given to list only the tasks of that class.
+    $classname = is_string($options['list-all']) ? $options['list-all'] : null;
+    if ($classname !== null && !class_exists($classname)) {
+        cli_error("Class '$classname' does not exist");
+    }
+    cli_heading("List of adhoc tasks ($CFG->wwwroot)");
+    $tasks = \core\task\manager::get_all_adhoc_tasks($classname);
+    echo \core\task\adhoc_task_list::get_instances($tasks, time());
     exit(0);
 }
 
