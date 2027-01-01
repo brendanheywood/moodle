@@ -1,0 +1,8 @@
+issueNumber: MDL-89996
+notes:
+  core_table:
+    - message: >-
+        A new \core_table\output\cli_table class formats rows of data as aligned
+        plain text columns for command line scripts, narrowing the columns to
+        fit the terminal and cutting values short with an ellipsis.
+      type: improved
