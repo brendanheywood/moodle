@@ -300,7 +300,7 @@ function cli_get_terminal_width(int $default = 80): int {
 }
 
 /**
- * Substitute cursor, colour, and bell placeholders in a CLI output to ANSI escape characters when ANSI is available.
+ * Substitute cursor, colour, bold, and bell placeholders in a CLI output to ANSI escape characters when ANSI is available.
  *
  * @param string $message
  * @return string
@@ -319,6 +319,10 @@ function cli_ansi_format(string $message): string {
         "<cursor:down>"     => "\033[1B",
         "<cursor:forward>"  => "\033[1C",
         "<cursor:back>"     => "\033[1D",
+
+        // Text weight. Turning bold off leaves any colour in place.
+        "<bold>"            => "\033[1m",
+        "<bold:off>"        => "\033[22m",
     ];
 
     $colours = [
