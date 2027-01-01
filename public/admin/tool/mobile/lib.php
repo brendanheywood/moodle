@@ -212,12 +212,23 @@ function tool_mobile_pre_processor_message_send($procname, $data) {
     if ($procname == 'email') {
 
         // Send a message only when there is an HTML version of the email, mobile services are enabled,
-        // the user receiving the message has not used the app and there is an app download URL set.
+        // the user receiving the message has not used the app, there is an app download URL set
+        // and push notifications (Airnotifier) are enabled and configured.
         if (empty($data->fullmessagehtml)) {
             return;
         }
 
         if (!$url = tool_mobile_create_app_download_url()) {
+            return;
+        }
+
+        // The promotion mentions mobile notifications, so only show it when push notifications can really work.
+        require_once($CFG->dirroot . '/message/lib.php');
+        $processors = get_message_processors();
+        if (empty($processors['airnotifier']->enabled)) {
+            return;
+        }
+        if (!(new message_airnotifier_manager())->is_system_configured()) {
             return;
         }
 
