@@ -5523,6 +5523,53 @@ EOT;
     }
 
     /**
+     * Test the password reset confirmation email shows where the request came from.
+     *
+     * @param string $ip The IP address of the request.
+     * @param string $location Text expected in the email.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('password_reset_location_provider')]
+    public function test_send_password_change_confirmation_email_location(string $ip, string $location): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $CFG->geoip2file = "$CFG->dirroot/lib/tests/fixtures/iplookup/GeoIP2-City-Test.mmdb";
+        $CFG->supportavailability = CONTACT_SUPPORT_ANYONE;
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        $_SERVER['HTTP_USER_AGENT'] = 'Test Browser/1.0';
+        \core_useragent::instance(true, 'Test Browser/1.0');
+        $user = $this->getDataGenerator()->create_user();
+
+        $sink = $this->redirectEmails();
+        send_password_change_confirmation_email($user, (object) ['token' => '123']);
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $body = quoted_printable_decode($messages[0]->body);
+        $this->assertStringContainsString($ip, $body);
+        $this->assertStringContainsString($location, $body);
+        $this->assertStringContainsString($user->username, $body);
+        $this->assertStringContainsString($user->email, $body);
+        $this->assertStringContainsString($CFG->wwwroot, $body);
+        $this->assertStringContainsString('Test Browser/1.0', $body);
+        $this->assertStringContainsString('<table', $body);
+        // The signoff is already HTML, so it must not be escaped.
+        $this->assertStringNotContainsString('&lt;a ', $body);
+    }
+
+    /**
+     * Data provider for test_send_password_change_confirmation_email_location.
+     *
+     * @return array
+     */
+    public static function password_reset_location_provider(): array {
+        return [
+            'Found' => ['81.2.69.142', 'London'],
+            'Unknown' => ['8.8.8.8', 'IP address'],
+        ];
+    }
+
+    /**
      * Data provider for test_email_greetings tests.
      *
      * @return array

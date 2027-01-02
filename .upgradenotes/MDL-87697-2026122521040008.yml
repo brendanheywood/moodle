@@ -1,0 +1,9 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The password reset confirmation email now shows the site, username,
+        time, IP address and estimated location of the request. The
+        `emailresetconfirmation` string no longer uses `{$a->username}` and
+        takes an `{$a->ipdetails}` placeholder instead.
+      type: improved

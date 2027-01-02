@@ -78,7 +78,7 @@ final class lookup {
      *
      * @param string $ip The IP address.
      * @param array $metadata Optional extra details to show first, as plain text values, or a moodle_url
-     *      to show a link, indexed by their label, for example the username, time or device. Empty values are skipped.
+     *      to show a link, indexed by their label, for example the username, time or browser. Empty values are skipped.
      * @param bool $showsite Whether to show the site name and link after the metadata.
      * @return string HTML
      */
@@ -100,5 +100,35 @@ final class lookup {
                 $metadata,
             )),
         ]);
+    }
+
+    /**
+     * Get the details of the current request as HTML for an email to a user.
+     *
+     * An optional short introduction, then the username, email, time and browser, followed by the site, IP address and
+     * estimated location of the request.
+     *
+     * @param \stdClass $user The user the email is sent to.
+     * @param string|null $ip The IP address of the request, defaults to the current request.
+     * @param string|null $useragent The browser user agent of the request, defaults to the current request.
+     * @param int|null $time The time of the request, defaults to now.
+     * @param bool $intro Whether to start with the shared introduction, for emails without their own.
+     * @return string HTML
+     */
+    public static function get_request_details_html(
+        \stdClass $user,
+        ?string $ip = null,
+        ?string $useragent = null,
+        ?int $time = null,
+        bool $intro = true,
+    ): string {
+        $table = self::get_details_html($ip ?? getremoteaddr(), [
+            get_string('username') => $user->username,
+            get_string('email') => $user->email,
+            get_string('time') => userdate($time ?? time()),
+            get_string('browserandos') => $useragent ?? \core_useragent::get_user_agent_string(),
+        ]);
+
+        return $intro ? \html_writer::tag('p', get_string('requestdetails')) . $table : $table;
     }
 }

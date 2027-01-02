@@ -6114,18 +6114,34 @@ function send_password_change_confirmation_email($user, $resetrecord) {
     foreach ($placeholders as $field => $value) {
         $data->{$field} = $value;
     }
+    // Not used by the current string, but still supplied for language packs that have not been updated.
     $data->username  = s($user->username);
     $data->sitename  = format_string($site->fullname);
     $data->link      = $CFG->wwwroot .'/login/forgot_password.php?token='. $resetrecord->token;
     $data->admin     = generate_email_signoff();
     $data->resetminutes = $pwresetmins;
+    $ipdetailshtml = \core\iplookup\lookup::get_request_details_html($user);
 
+    $data->ipdetails = trim(html_to_text($ipdetailshtml, 0, false));
     $message = get_string('emailresetconfirmation', '', $data);
+
+    // Swap the table in after converting the text, so that its markup is not altered by the conversion.
+    // The line breaks around the placeholder are replaced too, as a table needs none.
+    $placeholder = 'IPDETAILSPLACEHOLDER';
+    // The names are user input so are escaped, but the signoff is already HTML.
+    $htmldata = clone $data;
+    foreach ($placeholders as $field => $value) {
+        $htmldata->{$field} = s($value);
+    }
+    $htmldata->ipdetails = $placeholder;
+    $messagehtml = text_to_html(get_string('emailresetconfirmation', '', $htmldata), false, false, true);
+    $pattern = '~(?:<br\s*/?>\s*){0,2}' . $placeholder . '(?:\s*<br\s*/?>){0,1}~';
+    $messagehtml = preg_replace_callback($pattern, fn() => $ipdetailshtml, $messagehtml);
+
     $subject = get_string('emailresetconfirmationsubject', '', format_string($site->fullname));
 
     // Directly email rather than using the messaging system to ensure its not routed to a popup or jabber.
-    return email_to_user($user, $supportuser, $subject, $message);
-
+    return email_to_user($user, $supportuser, $subject, $message, $messagehtml);
 }
 
 /**

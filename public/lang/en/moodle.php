@@ -231,6 +231,7 @@ $string['blocksediton'] = 'Blocks editing on';
 $string['blocksetup'] = 'Setting up block tables';
 $string['blocksuccess'] = '{$a} tables have been set up correctly';
 $string['brief'] = 'Brief';
+$string['browserandos'] = 'Browser and OS';
 $string['bulkactions'] = 'Bulk actions';
 $string['bulkactionselect'] = '{$a} bulk action selection';
 $string['bulkcancel'] = 'Close bulk edit';
@@ -757,7 +758,7 @@ Unfortunately passwords cannot be reset on this site. Please contact the site ad
 $string['emailpasswordchangeinfosubject'] = '{$a}: Change password information';
 $string['emailresetconfirmation'] = 'Hi {$a->firstname},
 
-A password reset was requested for your account \'{$a->username}\' at {$a->sitename}.
+A password reset was requested for your account at {$a->sitename}.
 
 To confirm this request, and set a new password for your account, please click the link below:
 
@@ -767,6 +768,8 @@ To confirm this request, and set a new password for your account, please click t
 (This link is valid for {$a->resetminutes} minutes from the time this reset was first requested.)
 
 If this password reset was not requested by you, no action is needed.
+
+{$a->ipdetails}
 
 If you need help, please contact the site administrator.
 {$a->admin}';
@@ -1912,6 +1915,7 @@ $string['reports'] = 'Reports';
 $string['reporttype'] = 'Report type';
 $string['repositories'] = 'Repositories';
 $string['requestcourse'] = 'Request a course';
+$string['requestdetails'] = 'The request was made with these details:';
 $string['requestedby'] = 'Requested by';
 $string['requestedcourses'] = 'Requested courses';
 $string['requestreason'] = 'Reason for course request';

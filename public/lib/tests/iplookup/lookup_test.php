@@ -76,6 +76,21 @@ final class lookup_test extends \advanced_testcase {
     }
 
     /**
+     * Test the request details can be given the IP address, device and time of an earlier request.
+     */
+    public function test_get_request_details_html(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+
+        $html = lookup::get_request_details_html($user, '81.2.69.142', 'Some Browser', 86400 * 365);
+        $this->assertStringContainsString($user->username, $html);
+        $this->assertStringContainsString($user->email, $html);
+        $this->assertStringContainsString('81.2.69.142', $html);
+        $this->assertStringContainsString('Some Browser', $html);
+        $this->assertStringContainsString(userdate(86400 * 365), $html);
+    }
+
+    /**
      * Test that the language defaults to the current language.
      */
     public function test_default_language(): void {
