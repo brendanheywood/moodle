@@ -24,20 +24,15 @@
  */
 
 $string['email:accident'] = 'If you didn\'t request the email, click continue to invalidate the login attempt. If you clicked the link by accident, click cancel, and no action will be taken.';
-$string['email:browseragent'] = 'The browser details for this request are: \'{$a}\'';
-$string['email:geoinfo'] = 'This request appears to have originated from approximately:';
 $string['email:greeting'] = 'Hello {$a} &#128075;';
-$string['email:ipinfo'] = 'Login request details:';
 $string['email:link'] = 'verification link';
 $string['email:loginlink'] = 'Or, if you\'re on the same device, use this {$a}.';
 $string['email:message'] = 'Here\'s your verification code for {$a->sitename} ({$a->siteurl}).';
-$string['email:originatingip'] = 'This login request was made from \'{$a}\'';
 $string['email:revokelink'] = 'If this wasn\'t you, you can {$a}.';
 $string['email:revokesuccess'] = 'This code has been successfully revoked. All sessions for this user have been ended.
     Email will not be usable as a factor until account security has been verified.';
 $string['email:subject'] = 'Here\'s your verification code';
 $string['email:stoploginlink'] = 'stop this login attempt';
-$string['email:uadescription'] = 'Browser identity for this request:';
 $string['email:validity'] = 'The code can only be used once and is valid for {$a}.';
 $string['error:badcode'] = 'Code was not found. This may be an old link, a new code may have been emailed, or the login attempt with this code was successful.';
 $string['error:parameters'] = 'Incorrect page parameters.';
@@ -68,3 +63,10 @@ $string['verificationcode_help'] = 'A verification code has been sent to your em
 
 // Deprecated since Moodle 5.2.
 $string['logintitle'] = "Verify it's you by email";
+
+// Deprecated since Moodle 6.0.
+$string['email:browseragent'] = 'The browser details for this request are: \'{$a}\'';
+$string['email:geoinfo'] = 'This request appears to have originated from approximately:';
+$string['email:ipinfo'] = 'Login request details:';
+$string['email:originatingip'] = 'This login request was made from \'{$a}\'';
+$string['email:uadescription'] = 'Browser identity for this request:';

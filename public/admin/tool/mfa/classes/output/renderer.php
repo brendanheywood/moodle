@@ -152,8 +152,6 @@ class renderer extends \plugin_renderer_base {
     public function active_factors(?string $filterfactor = null): string {
         global $USER, $CFG;
 
-        require_once($CFG->dirroot . '/iplookup/lib.php');
-
         $html = '';
 
         $headers = get_strings([

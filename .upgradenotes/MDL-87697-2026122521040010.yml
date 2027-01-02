@@ -1,0 +1,9 @@
+issueNumber: MDL-87697
+notes:
+  tool_mfa:
+    - message: >-
+        The email factor email now shows the request details in the same
+        table as other emails, including the estimated location. The lang strings
+        `email:originatingip`, `email:geoinfo`, `email:uadescription`,
+        `email:browseragent` and `email:ipinfo` have been deprecated.
+      type: improved

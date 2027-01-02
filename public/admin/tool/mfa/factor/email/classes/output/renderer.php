@@ -15,7 +15,6 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 defined('MOODLE_INTERNAL') || die();
-require_once($CFG->dirroot . '/iplookup/lib.php');
 
 /**
  * Email renderer.
@@ -44,7 +43,6 @@ class factor_email_renderer extends plugin_renderer_base {
         $blockurl = new \moodle_url('/admin/tool/mfa/factor/email/email.php',
             ['instance' => $instance->id, 'secret' => $instance->secret]);
         $blockurlstring = \html_writer::link($blockurl, get_string('email:stoploginlink', 'factor_email'));
-        $geoinfo = iplookup_find_location($instance->createdfromip);
 
         $templateinfo = [
             'logo' => $this->get_compact_logo_url(100, 100),
@@ -55,10 +53,12 @@ class factor_email_renderer extends plugin_renderer_base {
             'validity' => format_time($validity),
             'authlink' => get_string('email:loginlink', 'factor_email', $authurlstring),
             'revokelink' => get_string('email:revokelink', 'factor_email', $blockurlstring),
-            'ip' => $instance->createdfromip,
-            'geocity' => $geoinfo['city'],
-            'geocountry' => $geoinfo['country'],
-            'ua' => $instance->label,
+            'ipdetails' => \core\iplookup\lookup::get_request_details_html(
+                $USER,
+                $instance->createdfromip,
+                $instance->label,
+                $instance->timecreated,
+            ),
         ];
         return $this->render_from_template('factor_email/email', $templateinfo);
     }

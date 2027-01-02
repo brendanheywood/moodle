@@ -1,1 +1,6 @@
 logintitle,factor_email
+email:browseragent,factor_email
+email:geoinfo,factor_email
+email:ipinfo,factor_email
+email:originatingip,factor_email
+email:uadescription,factor_email

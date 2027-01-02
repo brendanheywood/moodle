@@ -22,9 +22,7 @@
     Example context (json):
     {
         "message": "Your verification code is 123456.",
-        "ip": "The IP was 127.0.0.1",
-        "geoinfo": "Request originated from Brisbane, Australia",
-        "ua": "The user agent is Firefox 70",
+        "ipdetails": "<table><tr><th>IP address</th><td>127.0.0.1</td></tr></table>",
         "linkstring": "If this wasn't you, click here"
     }
 }}
@@ -52,14 +50,6 @@
     <br/>
     <p>{{{revokelink}}}</p>
     <br/>
-    <div style="font-family: Arial, sans-serif; font-size: 12px">
-        <p><strong>{{#str}} email:ipinfo, factor_email {{/str}}</strong></p>
-        <p>{{#str}} email:originatingip, factor_email, {{ip}} {{/str}}</p>
-        {{#geocountry}}
-            <p> {{#str}} email:geoinfo, factor_email {{/str}}{{#geocity}}{{geocity}},{{/geocity}} {{geocountry}}</p>
-        {{/geocountry}}
-        <p><strong>{{#str}} email:uadescription, factor_email {{/str}}</strong></p>
-        <p>{{ua}}</p>
-        <p>{{{linkstring}}}</p>
-    </div>
+    {{{ipdetails}}}
+    <p>{{{linkstring}}}</p>
 </div>
