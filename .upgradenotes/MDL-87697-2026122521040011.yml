@@ -1,0 +1,8 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        Plugins can now provide the estimated location of an IP address by registering a callback for the
+        `\core\iplookup\hook\find_location` hook. The first callback to set a location is used, otherwise
+        the default provider is used as before.
+      type: improved

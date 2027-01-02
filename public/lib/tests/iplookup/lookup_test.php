@@ -124,4 +124,48 @@ final class lookup_test extends \advanced_testcase {
         $this->expectExceptionMessage('does not implement ' . provider::class);
         lookup::find('8.8.8.8');
     }
+
+    /**
+     * Test that a plugin can provide the location using the hook, before the default provider.
+     */
+    public function test_hook_provides_location(): void {
+        $this->resetAfterTest();
+        $this->redirectHook(hook\find_location::class, function (hook\find_location $hook): void {
+            $hook->set_location(new location(city: 'Hooked', country: "Hookland ({$hook->lang})"));
+        });
+
+        $this->assertSame('Hooked, Hookland (fr)', lookup::find('8.8.8.8', 'fr')->get_display_name());
+        // A private address is passed to the hook too, which the default provider refuses.
+        $this->assertSame('Hooked, Hookland (en)', lookup::find('10.0.0.1', 'en')->get_display_name());
+    }
+
+    /**
+     * Test that the default provider is used when the hook provides nothing, or only a failed lookup.
+     */
+    public function test_hook_without_location_falls_back(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        require_once("{$CFG->dirroot}/lib/tests/fixtures/iplookup/test_provider.php");
+        $CFG->iplookupprovider = test_provider::class;
+
+        $this->redirectHook(hook\find_location::class, function (hook\find_location $hook): void {
+            $hook->set_location(location::failed('Not known here'));
+        });
+        $location = lookup::find('8.8.8.8', 'fr');
+        $this->assertSame('Testville, Testland (fr)', $location->get_display_name());
+    }
+
+    /**
+     * Test that the hook is not called for an invalid IP address.
+     */
+    public function test_hook_not_called_for_invalid_ip(): void {
+        $this->resetAfterTest();
+        $called = false;
+        $this->redirectHook(hook\find_location::class, function () use (&$called): void {
+            $called = true;
+        });
+
+        $this->assertTrue(lookup::find('not an ip')->has_error());
+        $this->assertFalse($called);
+    }
 }

@@ -16,11 +16,14 @@
 
 namespace core\iplookup;
 
+use core\ip_utils;
+
 /**
  * Finds the estimated location of an IP address.
  *
- * The lookup is done by the default provider, {@see default_provider}, unless $CFG->iplookupprovider in config.php
- * is set to the name of another class implementing {@see provider}.
+ * Plugins can provide a location first, using the {@see hook\find_location} hook. Otherwise the lookup is done by the
+ * default provider, {@see default_provider}, unless $CFG->iplookupprovider in config.php is set to the name of another
+ * class implementing {@see provider}.
  *
  * @package    core
  * @subpackage iplookup
@@ -44,6 +47,14 @@ final class lookup {
 
         if ($lang === '') {
             $lang = current_language();
+        }
+
+        if (ip_utils::is_ip_address($ip)) {
+            $hook = new hook\find_location($ip, $lang);
+            \core\di::get(\core\hook\manager::class)->dispatch($hook);
+            if ($hook->get_location() !== null) {
+                return $hook->get_location();
+            }
         }
 
         $class = !empty($CFG->iplookupprovider) ? $CFG->iplookupprovider : default_provider::class;
