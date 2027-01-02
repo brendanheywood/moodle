@@ -1,0 +1,8 @@
+issueNumber: MDL-87697
+notes:
+  core:
+    - message: >
+        The change password information email, sent when someone requests a
+        new password, now shows the site, username, time, device, IP address
+        and estimated location of the request after the message.
+      type: improved

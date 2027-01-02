@@ -4558,7 +4558,10 @@ EOT;
      * Test for send_password_change_().
      */
     public function test_send_password_change_info(): void {
+        global $CFG;
         $this->resetAfterTest();
+        $CFG->supportname = 'Support Team Name';
+        $CFG->supportavailability = CONTACT_SUPPORT_ANYONE;
 
         $user = $this->getDataGenerator()->create_user();
 
@@ -4567,7 +4570,15 @@ EOT;
         $result = $sink->get_messages();
         $sink->close();
 
-        $this->assertStringContainsString('passwords cannot be reset on this site', quoted_printable_decode($result[0]->body));
+        $body = quoted_printable_decode($result[0]->body);
+        $this->assertStringContainsString('passwords cannot be reset on this site', $body);
+        $this->assertStringContainsString('<table', $body);
+        $this->assertStringContainsString($user->username, $body);
+        // The signoff stays last, after the request details.
+        $this->assertGreaterThan(strrpos($body, 'IP address'), strrpos($body, 'Support Team Name'));
+        $this->assertGreaterThan(strrpos($body, 'IP address'), strrpos($body, 'Contact site support'));
+        // The signoff is already HTML, so it must not be escaped.
+        $this->assertStringNotContainsString('&lt;a ', $body);
     }
 
     /**

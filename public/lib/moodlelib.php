@@ -6168,15 +6168,35 @@ function send_password_change_info($user) {
     if (!$authentication->is_enabled($user->auth)) {
         $message = get_string('emailpasswordchangeinfodisabled', '', $data);
         $subject = get_string('emailpasswordchangeinfosubject', '', format_string($site->fullname));
-        // Directly email rather than using the messaging system to ensure its not routed to a popup or jabber.
-        return email_to_user($user, $supportuser, $subject, $message);
+    } else {
+        $userauth = $authentication->get_plugin($user->auth);
+        ['subject' => $subject, 'message' => $message] = $userauth->get_password_change_info($user);
     }
 
-    $userauth = $authentication->get_plugin($user->auth);
-    ['subject' => $subject, 'message' => $message] = $userauth->get_password_change_info($user);
+    // The message comes from the auth plugin, so add the details of the request before the last paragraph
+    // (the offer of help), keeping the signoff at the very end, or at the end if there is only one paragraph.
+    $ipdetailshtml = \core\iplookup\lookup::get_request_details_html($user);
+    $placeholder = 'IPDETAILSPLACEHOLDER';
+    $signoff = generate_email_signoff();
+    $signoffpos = strrpos($message, $signoff);
+    $body = $signoffpos === false ? $message : substr($message, 0, $signoffpos);
+    $tail = $signoffpos === false ? '' : substr($message, $signoffpos);
+    $paragraphs = explode("\n\n", $body);
+    $last = count($paragraphs) > 1 ? array_pop($paragraphs) : null;
+    $paragraphs[] = $placeholder;
+    if ($last !== null) {
+        $paragraphs[] = $last;
+    }
+    $bodywithplaceholder = implode("\n\n", $paragraphs);
+    $withplaceholder = $bodywithplaceholder . $tail;
+    // The signoff is already HTML, so only the rest of the message is escaped.
+    $messagehtml = text_to_html(s($bodywithplaceholder) . $tail, false, false, true);
+    $pattern = '~(?:<br\s*/?>\s*){0,2}' . $placeholder . '(?:\s*<br\s*/?>){0,1}~';
+    $messagehtml = preg_replace_callback($pattern, fn() => $ipdetailshtml, $messagehtml);
+    $message = str_replace($placeholder, trim(html_to_text($ipdetailshtml, 0, false)), $withplaceholder);
 
     // Directly email rather than using the messaging system to ensure its not routed to a popup or jabber.
-    return email_to_user($user, $supportuser, $subject, $message);
+    return email_to_user($user, $supportuser, $subject, $message, $messagehtml);
 }
 
 /**

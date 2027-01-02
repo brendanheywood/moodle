@@ -749,12 +749,18 @@ $string['emailpasswordchangeinfodisabled'] = 'Hi {$a->firstname},
 
 Someone (probably you) has requested a new password for your account on \'{$a->sitename}\'.
 
-Unfortunately your account on this site is disabled, so the password cannot be reset. Please contact the site administrator {$a->admin}.';
+Unfortunately your account on this site is disabled, so the password cannot be reset.
+
+If you need help, please contact the site administrator.
+{$a->admin}';
 $string['emailpasswordchangeinfofail'] = 'Hi {$a->firstname},
 
 Someone (probably you) has requested a new password for your account on \'{$a->sitename}\'.
 
-Unfortunately passwords cannot be reset on this site. Please contact the site administrator {$a->admin}.';
+Unfortunately passwords cannot be reset on this site.
+
+If you need help, please contact the site administrator.
+{$a->admin}';
 $string['emailpasswordchangeinfosubject'] = '{$a}: Change password information';
 $string['emailresetconfirmation'] = 'Hi {$a->firstname},
 
